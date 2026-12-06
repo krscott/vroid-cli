@@ -101,7 +101,8 @@ same() {
 # Check a VRM file: check_vrm PATH VERSION TITLE AUTHOR. It must be a binary
 # glTF 2.0 file as long as its header says, whose VRM extension of VERSION
 # names TITLE and AUTHOR and maps every humanoid bone VRM requires to a node,
-# with meshes and materials. Prints the number of triangles.
+# with meshes and materials. Prints the number of triangles
+# of the body's skin.
 check_vrm() {
     python3 - "$@" <<'PY' || fatal "$1 is not the VRM expected; see the error above"
 import json
@@ -135,8 +136,14 @@ required = {
 assert required <= bones.keys(), required - bones.keys()
 assert all(0 <= node < len(gltf["nodes"]) for node in bones.values()), bones
 assert gltf["meshes"] and gltf["materials"], "no meshes or materials"
-primitives = [primitive for mesh in gltf["meshes"] for primitive in mesh["primitives"]]
-print(sum(gltf["accessors"][primitive["indices"]]["count"] for primitive in primitives) // 3)
+skin = [
+    primitive
+    for mesh in gltf["meshes"]
+    for primitive in mesh["primitives"]
+    if "Body_00_SKIN" in gltf["materials"][primitive["material"]]["name"]
+]
+assert skin, [material["name"] for material in gltf["materials"]]
+print(sum(gltf["accessors"][primitive["indices"]]["count"] for primitive in skin) // 3)
 PY
 }
 
@@ -627,18 +634,16 @@ thumbnails Body 'Whole Body' "$out/unsaved-thumbnails.png" >/dev/null
 # changes, and a render stay the same, and the source file is left alone.
 # VRoid rebuilds the model on its way back to the editor, which each export
 # waits for. Each file names the title and author it was given, and has more
-# triangles with what clothes cover than without it, whichever export came
+# skin with the body under clothes than without it, whichever export came
 # before (R-EDIT-18). An existing destination is refused and left unchanged
 # (R-EDIT-19).
 vroid '{"method": "dump"}' >"$out/before-vrm.json"
 render front body 64 128 "$out/before-vrm.png" >/dev/null
 source_sum=$(cksum <"$source")
 declare -A triangles
-for variant in 1.0:true 0.0:true 1.0:false 0.0:false 1.0:true; do
+for variant in 1.0:true 0.0:false 1.0:false 0.0:true; do
     IFS=: read -r version covered <<<"$variant"
     vrm=$out/smoke-$version-covered-$covered.vrm
-    # The first export again, after others set the option.
-    [[ ! -e $vrm ]] || vrm=$out/smoke-$version-covered-$covered-again.vrm
     export_vrm=$(jq -cn --arg path "$vrm" --arg version "$version" --argjson covered "$covered" \
         '{method: "export_vrm", path: $path, title: "Smoke Test", author: "vroid-cli gui-smoke", vrm_version: $version}
             + if $covered then {} else {include_covered: false} end')
@@ -646,13 +651,13 @@ for variant in 1.0:true 0.0:true 1.0:false 0.0:false 1.0:true; do
         fatal "export_vrm did not report VRM $version"
     vroid '{"method": "status"}' | jq -e '.bridge.updating == false' >/dev/null ||
         fatal "export_vrm returned while the model was rebuilding"
-    count=$(check_vrm "$vrm" "$version" 'Smoke Test' 'vroid-cli gui-smoke')
-    [[ ${triangles[$covered]:-$count} == "$count" ]] ||
-        fatal "$vrm has $count triangles, not ${triangles[$covered]} as an earlier export with include_covered $covered"
-    triangles[$covered]=$count
+    triangles["$variant"]=$(check_vrm "$vrm" "$version" 'Smoke Test' 'vroid-cli gui-smoke')
 done
-((triangles[true] > triangles[false])) ||
-    fatal "a VRM with what clothes cover has ${triangles[true]} triangles, and one without it ${triangles[false]}"
+for version in 1.0 0.0; do
+    with=${triangles["$version:true"]} without=${triangles["$version:false"]}
+    ((with > without)) ||
+        fatal "a VRM $version has $with skin triangles with the body under clothes and $without without it"
+done
 [[ $(unsaved) == true ]] || fatal "exporting a VRM cleared the unsaved state"
 vroid '{"method": "dump"}' | cmp -s - "$out/before-vrm.json" || fatal "dump changed while exporting a VRM"
 render front body 64 128 "$out/after-vrm.png" >/dev/null

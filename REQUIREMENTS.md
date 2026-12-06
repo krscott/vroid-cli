@@ -415,12 +415,12 @@ backfill unrelated requirements.
   triangles.
 
   Manual test: `just gui-smoke` exports an edited character as VRM 1.0 and as
-  VRM 0.0, each with and without what clothes cover. It checks that `dump`,
+  VRM 0.0, each with and without the body under clothes. It checks that `dump`,
   `unsaved_changes`, a render, and the Framewisp input log are unchanged, that
   each file is a binary glTF with the VRM extension of its version, the title,
-  the author, and the humanoid bones, and that the files with what clothes cover
-  have more triangles. After a change to the VRoid pin, also import a file of
-  each version headless with the
+  the author, and the humanoid bones, and that the files with the body under
+  clothes have more skin triangles. After a change to the VRoid pin, also
+  import a file of each version headless with the
   [VRM add-on](https://github.com/saturday06/VRM-Addon-for-Blender)'s
   release zip unpacked as `ADDONS/addons/io_scene_vrm`. Each file must print
   `{'FINISHED'}`, one armature, its meshes and materials, and the title and
