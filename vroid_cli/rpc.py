@@ -9,7 +9,7 @@ from typing import Any, cast
 
 # Change together with RpcDirectory.Protocol whenever the file protocol or the
 # request methods change incompatibly.
-PROTOCOL = 13
+PROTOCOL = 14
 # The bridge writes a heartbeat about once a second from Unity's main thread.
 HEARTBEAT_STALE_MS = 5000
 # A whole template takes tens of seconds to apply, since each item it changes

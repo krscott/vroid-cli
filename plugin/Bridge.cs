@@ -13,7 +13,7 @@ public sealed record Request(string Id, string AppInstance, string Method, int T
 public sealed class RpcDirectory
 {
     /// Change together with PROTOCOL in vroid_cli/rpc.py.
-    public const int Protocol = 13;
+    public const int Protocol = 14;
 
     private readonly string root;
     private readonly Func<object> status;

@@ -19,6 +19,7 @@ public sealed partial class Plugin
     {
         var path = request.Text("path");
         if (File.Exists(path) || Directory.Exists(path)) throw new IOException("Refusing to overwrite destination");
+        var includeCovered = request.Body.GetProperty("include_covered").GetBoolean();
         var wanted = new VrmMeta(request.Text("vrm_version"), request.Text("title"), request.Text("author"));
         var root = Root;
         var bus = Reflect.Get(root, "GlobalBus") ?? throw Differs("the editor's bus");
@@ -39,7 +40,7 @@ public sealed partial class Plugin
                 yield return true;
             }
             var booth = Reflect.Get(root, "obsoleteLegacyPhotoBoothViewModel") ?? throw Differs("the export screen's photo booth");
-            CheckExportOptions(booth);
+            SetExportOptions(booth, includeCovered);
             var completion = Activator.CreateInstance(
                 Reflect.Type("Il2CppSystem.Threading.Tasks.TaskCompletionSource`1").MakeGenericType(typeof(bool)))!;
             Reflect.Call(booth, wanted.Version == "1.0" ? "OnVRM1SettingChanged" : "OnVRMSettingChanged",
@@ -112,12 +113,12 @@ public sealed partial class Plugin
 
     private static string TypeName(object? value) => value == null ? "none" : Reflect.Concrete(value).GetType().FullName!;
 
-    // VRoid's own export defaults: no polygon, hair bone, or material reduction,
-    // and textures at their own size. The export screen keeps the options
-    // between exports in one app instance, and vroid-cli never changes them, so a
-    // difference means something else did. Setting an option rebuilds the
-    // preview, so this checks the options rather than setting them.
-    private static void CheckExportOptions(object booth)
+    // VRoid's own export defaults, apart from MeshErasure: no polygon, hair bone,
+    // or material reduction, and textures at their own size. The export screen
+    // keeps the options between exports in one app instance, and vroid-cli never
+    // changes the others, so a difference means something else did. Setting an
+    // option rebuilds the preview, so this checks those rather than setting them.
+    private static void SetExportOptions(object booth, bool includeCovered)
     {
         var settings = Reflect.Get(booth, "ExportSettings") ?? throw Differs("the export options");
         var mesh = Reflect.Get(settings, "MeshReduction") ?? throw Differs("the polygon reduction options");
@@ -134,7 +135,6 @@ public sealed partial class Plugin
             (mesh, "ClothingReductionStrength", 0),
             (mesh, "HairSmoothnessRate", 0),
             (mesh, "HairCrossSection", false),
-            (mesh, "MeshErasure", true),
             (bones, "HairReductionStrength", 0),
         };
         var changed = defaults.Select(option => (option.Name, Value: Reflect.Get(option.Owner, option.Name)?.ToString(), Default: option.Value.ToString()))
@@ -142,6 +142,13 @@ public sealed partial class Plugin
         if (changed.Length > 0)
             throw new InvalidOperationException($"VRoid's VRM export options differ from its defaults: {string.Join(", ", changed)}. "
                 + "Stop and launch the session to reset them. Nothing was exported");
+        // MeshErasure leaves out the triangles that textures make transparent,
+        // which is how VRoid hides the body under clothes. The setter rebuilds
+        // the preview before it returns and works only on the export screen; the
+        // field behind it has no effect. Each export sets its own value, since
+        // an earlier one may have left another.
+        if (Reflect.Get(mesh, "MeshErasure") is not bool erasure) throw Differs("the transparent mesh option");
+        if (erasure == includeCovered) Reflect.Call(mesh, "set_MeshErasure", !includeCovered);
     }
 
     // VRoid's default metadata, which has its most restrictive licence, with the
