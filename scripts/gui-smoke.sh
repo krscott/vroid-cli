@@ -101,8 +101,7 @@ same() {
 # Check a VRM file: check_vrm PATH VERSION TITLE AUTHOR. It must be a binary
 # glTF 2.0 file as long as its header says, whose VRM extension of VERSION
 # names TITLE and AUTHOR and maps every humanoid bone VRM requires to a node,
-# with meshes and materials. Prints the number of triangles
-# of the body's skin.
+# with meshes and materials. Prints the number of triangles of the body's skin.
 check_vrm() {
     python3 - "$@" <<'PY' || fatal "$1 is not the VRM expected; see the error above"
 import json
@@ -641,7 +640,8 @@ vroid '{"method": "dump"}' >"$out/before-vrm.json"
 render front body 64 128 "$out/before-vrm.png" >/dev/null
 source_sum=$(cksum <"$source")
 declare -A triangles
-for variant in 1.0:true 0.0:false 1.0:false 0.0:true; do
+# Each value is set by one export and kept by VRoid for the next.
+for variant in 1.0:true 0.0:true 1.0:false 0.0:false; do
     IFS=: read -r version covered <<<"$variant"
     vrm=$out/smoke-$version-covered-$covered.vrm
     export_vrm=$(jq -cn --arg path "$vrm" --arg version "$version" --argjson covered "$covered" \

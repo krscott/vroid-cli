@@ -66,14 +66,13 @@ back, one view or several side by side, optionally under a PNG or JPEG
 reference image, at a fitted or given scale, saves characters, and exports the
 character as VRM 1.0 or 0.0, with or without the body under clothes, for
 Blender, game engines, and VRM viewers. It can't change outfit or accessory
-textures or the colours of other custom items,
-import outfit custom items or XWear (`.xwear`) items such as bags and belts,
-design new custom items, create characters from VRoid's sample models (`open` a
-sample's `.vroid` instead), or choose a VRM's licence or reduce its polygons,
-materials, or bones. To see the character, use `render`, not screenshots of the
-editor window. Edits go through `vroid-cli`, never Framewisp input. When a
-request needs anything vroid-cli can't do, do the parts it can and tell the
-user which parts you couldn't.
+textures or the colours of other custom items, import outfit custom items or
+XWear (`.xwear`) items such as bags and belts, design new custom items, create
+characters from VRoid's sample models (`open` a sample's `.vroid` instead), or
+choose a VRM's licence or reduce its polygons, materials, or bones. To see the
+character, use `render`, not screenshots of the editor window. Edits go through
+`vroid-cli`, never Framewisp input. When a request needs anything vroid-cli
+can't do, do the parts it can and tell the user which parts you couldn't.
 
 Face "Ear" parameters shape human ears at the sides of the head. Animal ears
 and tails are accessories.
@@ -266,13 +265,14 @@ and tails are accessories.
   tell the user, who can change the licence in Blender's VRM add-on. Hidden
   accessories are left out of the file. The file includes the body under
   clothes, so a garment can be opened or removed later. The body texture's
-  alpha hides that skin until the body's skin material, whose name contains
-  `Body_00_SKIN`, ignores alpha (glTF `alphaMode` `OPAQUE` instead of `MASK`);
-  its colours are there, with inner wear painted on. Then check that no skin
-  shows through the clothes that remain. Leave the clothes' materials alone:
-  their alpha cuts the garment's shape, and what it hides is mostly black.
-  `"include_covered": false` leaves out everything the textures hide, for a
-  smaller file with fewer polygons when the character is only shown as it is.
+  alpha hides that skin, but its colours are there, with inner wear painted on.
+  To show it in Blender, import the file, then set the alpha mode of the body's
+  skin material, whose name contains `Body_00_SKIN`, from mask to opaque, and
+  check that no skin shows through the clothes that remain. Leave every other
+  material alone: in clothes, alpha cuts the garment's shape, and what it hides
+  is mostly black. `"include_covered": false` leaves out everything the
+  textures hide, for a smaller file with fewer polygons when the character is
+  only shown as it is.
 - `render` writes a new `.png` of the open character, without changing it:
   `view` is `front`, `three_quarter`, `side`, or `back`, or a list of them
   drawn left to right in one image; `three_quarter` and `side` show its left
