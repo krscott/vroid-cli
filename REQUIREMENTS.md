@@ -420,19 +420,17 @@ backfill unrelated requirements.
   each file is a binary glTF with the VRM extension of its version, the title,
   the author, and the humanoid bones, and that the files with the body under
   clothes have more skin triangles. After a change to the VRoid pin, also
-  import a file of each version headless with the
-  [VRM add-on](https://github.com/saturday06/VRM-Addon-for-Blender)'s
-  release zip unpacked as `ADDONS/addons/io_scene_vrm`. Each file must print
+  import a file of each version headless, with the VRM add-on installed as the
+  agent skill's "Finishing in Blender" section says. Each file must print
   `{'FINISHED'}`, one armature, its meshes and materials, and the title and
   author. Run the command without this list's two-space indent, which Python
   would reject:
 
   ```sh
-  BLENDER_USER_SCRIPTS=ADDONS nix run nixpkgs#blender -- -b --factory-startup --python-expr '
-  import addon_utils, bpy, sys
+  nix run nixpkgs#blender -- -b --python-exit-code 1 --python-expr '
+  import bpy, sys
   for path in sys.argv[sys.argv.index("--") + 1:]:
-      bpy.ops.wm.read_factory_settings(use_empty=True)
-      addon_utils.enable("io_scene_vrm", default_set=True)
+      bpy.ops.wm.read_homefile(use_empty=True)
       result = bpy.ops.import_scene.vrm(filepath=path)
       kinds = [o.type for o in bpy.data.objects]
       ext = next(o for o in bpy.data.objects if o.type == "ARMATURE").data.vrm_addon_extension
