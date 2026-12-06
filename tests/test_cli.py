@@ -1391,6 +1391,7 @@ def test_files_are_published_at_the_callers_path(tmp_path: Path, method: str) ->
         assert temporary.name.startswith(".vroid-vrm-")
         assert (request["title"], request["author"]) == ("Alice", "Sam")
         assert request["vrm_version"] == "1.0"
+        assert request["include_covered"] is True
     else:
         assert temporary.name.startswith(".vroid-render-")
     if method == "render":
@@ -1490,6 +1491,7 @@ def test_invalid_custom_item_requests_are_refused_without_state(
         ({"author": ["Sam"]}, "author: Input should be a valid string"),
         ({"vrm_version": "1"}, "vrm_version: Input should be '1.0' or '0.0'"),
         ({"vrm_version": 1.0}, "vrm_version: Input should be '1.0' or '0.0'"),
+        ({"include_covered": "no"}, "include_covered: Input should be a valid boolean"),
         ({"licence": "CC0"}, "licence: Extra inputs"),
     ],
 )
@@ -1512,7 +1514,7 @@ def test_invalid_vrm_requests_are_refused_without_state(
     assert not (tmp_path / "state").exists()
 
 
-def test_export_vrm_sends_the_version_it_is_given(tmp_path: Path) -> None:
+def test_export_vrm_sends_the_options_it_is_given(tmp_path: Path) -> None:
     rpc = bridge(tmp_path)
 
     def reply(request: dict[str, Any]) -> dict[str, Any]:
@@ -1528,9 +1530,11 @@ def test_export_vrm_sends_the_version_it_is_given(tmp_path: Path) -> None:
             title="Alice",
             author="Sam",
             vrm_version="0.0",
+            include_covered=False,
         )
     assert result.returncode == 0, result.stderr
     assert received[0]["vrm_version"] == "0.0"
+    assert received[0]["include_covered"] is False
     assert json.loads(result.stdout) == {
         "exported": str(tmp_path / "alice.vrm"),
         "bytes": 4,

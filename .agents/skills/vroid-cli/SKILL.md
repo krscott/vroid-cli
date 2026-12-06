@@ -64,7 +64,8 @@ and places, recolours, and reshapes them, exports worn accessories to such
 files, renders the character to PNG from the front, three-quarter, side, or
 back, one view or several side by side, optionally under a PNG or JPEG
 reference image, at a fitted or given scale, saves characters, and exports the
-character as VRM 1.0 or 0.0 for Blender, game engines, and VRM viewers. It
+character as VRM 1.0 or 0.0, with or without the parts that clothes cover, for
+Blender, game engines, and VRM viewers. It
 can't change outfit or accessory textures or the colours of other custom items,
 import outfit custom items or XWear (`.xwear`) items such as bags and belts,
 design new custom items, create characters from VRoid's sample models (`open` a
@@ -255,15 +256,22 @@ and tails are accessories.
 - `save` needs a new `.vroid` path in an existing directory. It never
   overwrites. Choose a new versioned filename.
 - `export_vrm` writes the open character to a new `.vrm` through VRoid's own
-  export in a few seconds, without changing it. Blender's VRM add-on, game
-  engines, and VRM viewers import it, so finish a character there with parts
-  VRoid lacks, such as a bag. `title` is the name the file gives the character;
-  `author` is who gets credit, so ask the user rather than guess. `vrm_version`
+  export, usually in 6 to 15 seconds, without changing it. Blender's VRM
+  add-on, game engines, and VRM viewers import it, so finish a character there
+  with parts VRoid lacks, such as a bag. `title` is the name the file gives the
+  character; `author` is who gets credit, so ask the user rather than guess. `vrm_version`
   is `"1.0"`, the default, or `"0.0"` for apps that read only VRM 0.x. The file
   has VRoid's most restrictive licence (use by the author only, no
   redistribution or modification) and no polygon, material, or bone reduction;
   tell the user, who can change the licence in Blender's VRM add-on. Hidden
-  accessories are left out of the file.
+  accessories are left out of the file. The file includes the parts of the body
+  and clothes that other clothes cover, so a garment can be opened or removed
+  later. Those parts stay invisible, as in VRoid, because their textures are
+  transparent there and their materials mask by alpha (glTF `alphaMode`
+  `MASK`). The skin texture keeps its colours under the transparent areas, with
+  inner wear painted on, so the skin shows once its material ignores alpha.
+  `"include_covered": false` leaves the covered parts out, for a smaller file
+  with fewer polygons when the character is only shown as it is.
 - `render` writes a new `.png` of the open character, without changing it:
   `view` is `front`, `three_quarter`, `side`, or `back`, or a list of them
   drawn left to right in one image; `three_quarter` and `side` show its left

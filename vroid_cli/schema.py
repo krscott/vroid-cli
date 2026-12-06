@@ -484,8 +484,8 @@ VrmVersion = Literal["1.0", "0.0"]
 
 class ExportVrm(Model):
     """Write the open character to a new .vrm file in an existing directory
-    through VRoid's own VRM export, without changing the character. The export
-    uses VRoid's defaults: no polygon, material, or bone reduction, textures at
+    through VRoid's own VRM export, without changing the character. Apart from
+    `include_covered`, the export uses VRoid's defaults: no polygon, material, or bone reduction, textures at
     their own size, and VRoid's most restrictive licence, which allows use by
     the author only and no redistribution or modification."""
 
@@ -503,6 +503,12 @@ class ExportVrm(Model):
         "1.0",
         description="1.0, the current VRM, or 0.0 for apps that read only VRM "
         "0.x; Blender's VRM add-on reads both",
+    )
+    include_covered: bool = Field(
+        True,
+        description="include the parts of the body and clothes that other "
+        "clothes cover, which the textures' alpha hides; false leaves them out "
+        "for a smaller file with fewer polygons",
     )
 
     @field_validator("path")

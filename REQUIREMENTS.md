@@ -401,22 +401,27 @@ backfill unrelated requirements.
 
 - **R-EDIT-18** [manual] `export_vrm` writes the open character to a new VRM
   1.0 or VRM 0.0 file without a dialog and changes nothing in the character.
-  The file names the title and author that the request gives. Blender's VRM
-  add-on imports the file as a humanoid armature with the character's meshes
-  and materials.
+  The file names the title and author that the request gives. Unless the
+  request leaves them out, the file includes the parts of the body and clothes
+  that other clothes cover. Blender's VRM add-on imports the file as a humanoid
+  armature with the character's meshes and materials.
 
   Rationale: Blender, game engines, and VRM viewers read VRM, not `.vroid`
   files. Agents finish characters there with parts that VRoid has no item for,
   such as bags and belts. VRoid's own export opens dialogs that no one can
   close on the private display. An export that changed the character would make
-  a hand-off look like an edit.
+  a hand-off look like an edit. An agent that opens or removes a garment in
+  Blender needs the body under it. Apps that only show the character need fewer
+  triangles.
 
   Manual test: `just gui-smoke` exports an edited character as VRM 1.0 and as
-  VRM 0.0. It checks that `dump`, `unsaved_changes`, a render, and the
-  Framewisp input log are unchanged, and that each file is a binary glTF with
-  the VRM extension of its version, the title, the author, and the humanoid
-  bones. After a change to the VRoid pin, also import both files headless with
-  the [VRM add-on](https://github.com/saturday06/VRM-Addon-for-Blender)'s
+  VRM 0.0, each with and without what clothes cover. It checks that `dump`,
+  `unsaved_changes`, a render, and the Framewisp input log are unchanged, that
+  each file is a binary glTF with the VRM extension of its version, the title,
+  the author, and the humanoid bones, and that the files with what clothes cover
+  have more triangles. After a change to the VRoid pin, also import a file of
+  each version headless with the
+  [VRM add-on](https://github.com/saturday06/VRM-Addon-for-Blender)'s
   release zip unpacked as `ADDONS/addons/io_scene_vrm`. Each file must print
   `{'FINISHED'}`, one armature, its meshes and materials, and the title and
   author. Run the command without this list's two-space indent, which Python
