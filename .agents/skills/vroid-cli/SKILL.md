@@ -330,9 +330,9 @@ nix run nixpkgs#blender -- --online-mode --command extension install -s -e vrm
 nix run nixpkgs#blender -- -b --python-exit-code 1 --python match.py
 ```
 
-`match.py` imports a character and draws it as `render` does, so the two images
-overlay. Set the values at its top to those of the `render` request and the
-`scale` it reported:
+`match.py` imports a character and draws one view as `render` does, so the two
+images overlay. Set the values at its top to one `view`, the `width` and
+`height` of each view, and the `scale` that `render` reported:
 
 ```python
 import bpy, math
@@ -354,6 +354,9 @@ def turn(bone, axis, degrees):
     rotation = Matrix.Rotation(math.radians(degrees), 4, axis)
     pose.matrix = joint @ rotation @ joint.inverted() @ pose.matrix
     bpy.context.view_layer.update()
+
+# Add your own parts here, in the T-pose and bound to the armature, so they
+# follow the turns below.
 
 # From the file's T-pose to VRoid's A-pose, each limb's lower bone first.
 for side, sign in ("L", 1), ("R", -1):
@@ -385,7 +388,7 @@ bpy.ops.render.render(write_still=True)
 
 - Files of both VRM versions arrive in a T-pose, with the arms straight out and
   the legs parallel, while `render` shows VRoid's A-pose. After the turns above,
-  everything but the fingers lies within about 1 cm of `render`.
+  everything but the fingers lies within 1 to 2 cm of `render`.
 - The character stands on the origin in metres, faces -Y, and has its left at
   +X. `render`'s camera is orthographic, with the floor 1/42 of the image height
   (2.4%) above the bottom edge and the origin on the vertical centre line. For
@@ -396,20 +399,26 @@ bpy.ops.render.render(write_still=True)
   and accessories are materials of `Body`. Inner tops, inner bottoms, most
   socks, and some gloves have no mesh: they are painted into the skin texture,
   so change them there.
+- Look materials up in the meshes' `material_slots`. `bpy.data.materials` also
+  holds the add-on's outline copies, `MToon Outline (...)`, which have no
+  textures; change the original, not the copy.
 - Material names come from the mesh VRoid built the item on, not from its
   category: a boot cuff can be `Bottoms`, a bracelet `Onepiece`, and a frilled
-  cuff `Tops`. An item can have several materials, ending in `_01`, `_02`, and
-  so on. Render with one hidden to see what it covers.
+  cuff `Tops`. An item can have several materials. `_01`, `_02`, and so on only
+  tell apart materials that would share a name, even those of different items.
+  Render with one hidden to see what it covers.
 - Textures are named `_10`, `_12`, and so on, with numbers that change with the
   outfit. Find one through its material:
   `material.vrm_addon_extension.mtoon1.pbr_metallic_roughness.base_color_texture.index.source`
-  is the image.
-- The skin under clothes is there, with inner wear painted on, but the skin
-  texture's alpha hides it. To show it, set
-  `material.vrm_addon_extension.mtoon1.alpha_mode` to `"OPAQUE"` on the skin
-  material, whose name contains `Body_00_SKIN`, and check that no skin shows
-  through the clothes that remain. Leave every other material alone: in clothes,
-  alpha cuts the garment's shape, and what it hides is mostly black.
+  is the image. The material's shaded side uses the same image, so edit it in
+  place.
+- Unless the file was exported with `"include_covered": false`, the skin under
+  clothes is there, with inner wear painted on, but the skin texture's alpha
+  hides it. To show it, set `material.vrm_addon_extension.mtoon1.alpha_mode` to
+  `"OPAQUE"` on the `Body` material whose name contains `Body_00_SKIN`, and
+  check that no skin shows through the clothes that remain. Leave every other
+  material alone: in clothes, alpha cuts the garment's shape, and what it hides
+  is mostly black.
 
 ## Timing and sandboxes
 

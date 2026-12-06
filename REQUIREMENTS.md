@@ -427,7 +427,7 @@ backfill unrelated requirements.
   would reject:
 
   ```sh
-  nix run nixpkgs#blender -- -b --python-expr '
+  nix run nixpkgs#blender -- -b --python-exit-code 1 --python-expr '
   import bpy, sys
   for path in sys.argv[sys.argv.index("--") + 1:]:
       bpy.ops.wm.read_homefile(use_empty=True)
