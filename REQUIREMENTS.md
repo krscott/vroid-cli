@@ -402,9 +402,9 @@ backfill unrelated requirements.
 - **R-EDIT-18** [manual] `export_vrm` writes the open character to a new VRM
   1.0 or VRM 0.0 file without a dialog and changes nothing in the character.
   The file names the title and author that the request gives. Unless the
-  request leaves them out, the file includes the parts of the body and clothes
-  that other clothes cover. Blender's VRM add-on imports the file as a humanoid
-  armature with the character's meshes and materials.
+  request leaves it out, the file includes the body under clothes. Blender's
+  VRM add-on imports the file as a humanoid armature with the character's
+  meshes and materials.
 
   Rationale: Blender, game engines, and VRM viewers read VRM, not `.vroid`
   files. Agents finish characters there with parts that VRoid has no item for,
