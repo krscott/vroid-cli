@@ -400,13 +400,13 @@ bpy.ops.render.render(write_still=True)
   socks, and some gloves have no mesh: they are painted into the skin texture,
   so change them there.
 - Look materials up in the meshes' `material_slots`. `bpy.data.materials` also
-  holds the add-on's outline copies, `MToon Outline (...)`, which have no
-  textures; change the original, not the copy.
+  holds the add-on's outline copies, `MToon Outline (...)`, whose names contain
+  the originals' names.
 - Material names come from the mesh VRoid built the item on, not from its
   category: a boot cuff can be `Bottoms`, a bracelet `Onepiece`, and a frilled
-  cuff `Tops`. An item can have several materials. `_01`, `_02`, and so on only
-  tell apart materials that would share a name, even those of different items.
-  Render with one hidden to see what it covers.
+  cuff `Tops`. An item can have several materials. A number after `_CLOTH`, such
+  as `_CLOTH_01`, only tells apart materials that would share a name, even those
+  of different items. Render with one hidden to see what it covers.
 - Textures are named `_10`, `_12`, and so on, with numbers that change with the
   outfit. Find one through its material:
   `material.vrm_addon_extension.mtoon1.pbr_metallic_roughness.base_color_texture.index.source`
