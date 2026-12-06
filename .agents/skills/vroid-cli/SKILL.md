@@ -257,22 +257,16 @@ and tails are accessories.
 - `export_vrm` writes the open character to a new `.vrm` through VRoid's own
   export, usually in 6 to 15 seconds, without changing it. Blender's VRM
   add-on, game engines, and VRM viewers import it, so finish a character there
-  with parts VRoid lacks, such as a bag. `title` is the name the file gives the
-  character; `author` is who gets credit, so ask the user rather than guess.
-  `vrm_version` is `"1.0"`, the default, or `"0.0"` for apps that read only VRM
-  0.x. The file has VRoid's most restrictive licence (use by the author only, no
-  redistribution or modification) and no polygon, material, or bone reduction;
-  tell the user, who can change the licence in Blender's VRM add-on. Hidden
-  accessories are left out of the file. The file includes the body under
-  clothes, so a garment can be opened or removed later. The body texture's
-  alpha hides that skin, but its colours are there, with inner wear painted on.
-  To show it in Blender, import the file, then set the alpha mode of the body's
-  skin material, whose name contains `Body_00_SKIN`, from mask to opaque, and
-  check that no skin shows through the clothes that remain. Leave every other
-  material alone: in clothes, alpha cuts the garment's shape, and what it hides
-  is mostly black. `"include_covered": false` leaves out everything the
-  textures hide, for a smaller file with fewer polygons when the character is
-  only shown as it is.
+  with parts VRoid lacks, such as a bag (Finishing in Blender, below). `title`
+  is the name the file gives the character; `author` is who gets credit, so ask
+  the user rather than guess. `vrm_version` is `"1.0"`, the default, or `"0.0"`
+  for apps that read only VRM 0.x. The file has VRoid's most restrictive licence
+  (use by the author only, no redistribution or modification) and no polygon,
+  material, or bone reduction; tell the user, who can change the licence in
+  Blender's VRM add-on. Hidden accessories are left out of the file. The file
+  includes the body under clothes, so a garment can be opened or removed later.
+  `"include_covered": false` leaves out everything the textures hide, for a
+  smaller file with fewer polygons when the character is only shown as it is.
 - `render` writes a new `.png` of the open character, without changing it:
   `view` is `front`, `three_quarter`, `side`, or `back`, or a list of them
   drawn left to right in one image; `three_quarter` and `side` show its left
@@ -323,6 +317,99 @@ and tails are accessories.
   them is intended.
 - Never repeat a timed-out `open`, `new`, `apply`, or `save` automatically.
   Inspect `status` and the result file named in the error first.
+
+## Finishing in Blender
+
+Checked with VRoid 2.16.0, Blender 5.2.3, and VRM add-on 4.10.5. Install the
+add-on once, into a directory of your own so the user's Blender settings stay as
+they are, and keep the variable set for every later run:
+
+```sh
+export BLENDER_USER_RESOURCES="$PWD/blender-user"
+nix run nixpkgs#blender -- --online-mode --command extension install -s -e vrm
+nix run nixpkgs#blender -- -b --python-exit-code 1 --python match.py
+```
+
+`match.py` imports a character and draws it as `render` does, so the two images
+overlay. Set the values at its top to those of the `render` request and the
+`scale` it reported:
+
+```python
+import bpy, math
+from mathutils import Matrix
+
+VRM, PNG = "/abs/alice.vrm", "/abs/alice-blender.png"
+VIEW, WIDTH, HEIGHT, SCALE = "front", 1024, 1024, 610.0
+LEGS = 4.5  # degrees; 6.5 for the masculine base
+
+# Empties the scene. read_factory_settings would also disable the add-on.
+bpy.ops.wm.read_homefile(use_empty=True)
+bpy.ops.import_scene.vrm(filepath=VRM)
+scene = bpy.context.scene
+armature = next(o for o in scene.objects if o.type == "ARMATURE")
+
+def turn(bone, axis, degrees):
+    pose = armature.pose.bones[bone]
+    joint = Matrix.Translation(pose.head)
+    rotation = Matrix.Rotation(math.radians(degrees), 4, axis)
+    pose.matrix = joint @ rotation @ joint.inverted() @ pose.matrix
+    bpy.context.view_layer.update()
+
+# From the file's T-pose to VRoid's A-pose, each limb's lower bone first.
+for side, sign in ("L", 1), ("R", -1):
+    turn(f"J_Bip_{side}_LowerArm", "Z", -18 * sign)
+    turn(f"J_Bip_{side}_UpperArm", "Y", 43.5 * sign)
+    turn(f"J_Bip_{side}_Foot", "Y", LEGS * sign)
+    turn(f"J_Bip_{side}_UpperLeg", "Y", -LEGS * sign)
+
+def add(data, location, rotation):
+    thing = bpy.data.objects.new(data.name, data)
+    thing.location, thing.rotation_euler = location, rotation
+    scene.collection.objects.link(thing)
+    return thing
+
+angle = math.radians({"front": 0, "three_quarter": 45, "side": 90, "back": 180}[VIEW])
+camera = bpy.data.cameras.new("render")
+camera.type, camera.ortho_scale = "ORTHO", max(WIDTH, HEIGHT) / SCALE
+scene.camera = add(
+    camera,
+    (5 * math.sin(angle), -5 * math.cos(angle), HEIGHT / SCALE / 2.1),
+    (math.radians(90), 0, angle),
+)
+add(bpy.data.lights.new("sun", "SUN"), (0, 0, 0), (math.radians(70), 0, 0))
+scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
+scene.render.film_transparent = True
+scene.render.filepath = PNG
+bpy.ops.render.render(write_still=True)
+```
+
+- Files of both VRM versions arrive in a T-pose, with the arms straight out and
+  the legs parallel, while `render` shows VRoid's A-pose. After the turns above,
+  everything but the fingers lies within about 1 cm of `render`.
+- The character stands on the origin in metres, faces -Y, and has its left at
+  +X. `render`'s camera is orthographic, with the floor 1/42 of the image height
+  (2.4%) above the bottom edge and the origin on the vertical centre line. For
+  `frame: "head"`, the neck joint (`J_Bip_C_Neck`) takes the floor's place and
+  the head joint (`J_Bip_C_Head`) the centre line's: add the neck's z to the
+  camera's, and the head's x and y.
+- The character is up to three meshes, `Body`, `Face`, and `Hair`, so clothes
+  and accessories are materials of `Body`. Inner tops, inner bottoms, most
+  socks, and some gloves have no mesh: they are painted into the skin texture,
+  so change them there.
+- Material names come from the mesh VRoid built the item on, not from its
+  category: a boot cuff can be `Bottoms`, a bracelet `Onepiece`, and a frilled
+  cuff `Tops`. An item can have several materials, ending in `_01`, `_02`, and
+  so on. Render with one hidden to see what it covers.
+- Textures are named `_10`, `_12`, and so on, with numbers that change with the
+  outfit. Find one through its material:
+  `material.vrm_addon_extension.mtoon1.pbr_metallic_roughness.base_color_texture.index.source`
+  is the image.
+- The skin under clothes is there, with inner wear painted on, but the skin
+  texture's alpha hides it. To show it, set
+  `material.vrm_addon_extension.mtoon1.alpha_mode` to `"OPAQUE"` on the skin
+  material, whose name contains `Body_00_SKIN`, and check that no skin shows
+  through the clothes that remain. Leave every other material alone: in clothes,
+  alpha cuts the garment's shape, and what it hides is mostly black.
 
 ## Timing and sandboxes
 
