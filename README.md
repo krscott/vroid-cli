@@ -88,9 +88,9 @@ changing the character or what VRoid's editor shows. It shows the front,
 three-quarter, side, or back of the whole character, or of its head with
 `"frame": "head"`, or of any region around a point, such as the feet, or several
 views side by side, optionally under a reference image. Views are orthographic,
-and the views in one image share their scale, like a character turnaround. An item that makes the character taller or wider
-changes the fitted scale; pass a result's `scale` back to keep it, so before
-and after renders line up:
+and the views in one image share their scale, like a character turnaround. An
+item that makes the character taller or wider changes the fitted scale; pass a
+result's `scale` back to keep it, so before and after renders line up:
 
 ```sh
 vroid-cli demo '{"method": "render", "path": "./side.png", "view": "side"}'

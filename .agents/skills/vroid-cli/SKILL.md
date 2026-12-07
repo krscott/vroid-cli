@@ -51,23 +51,23 @@ field and result.
 
 ## Scope
 
-vroid-cli opens characters from existing `.vroid` files, creates characters
-from VRoid's feminine and masculine bases, reads and sets the sliders in the
-Face and Body sections and the colours in the Face, Hairstyle, and Body
-sections, sets the base and shade colours of built-in outfit items, selects
-VRoid's built-in items (hairstyle parts, face parts and sets, body items,
-outfit items), draws a category's built-in item thumbnails labelled with their
-identifiers, adds, removes, recolours, places, and reshapes built-in
-accessories (glasses, cat and rabbit ears, cat, fox, and rabbit tails, hats),
-including their bone and shape sliders, hides, locks, and renames any worn
-accessory, imports accessories from `.vroidcustomitem` files the user provides
-and places, recolours, and reshapes them, exports worn accessories to such
-files, renders the character to PNG from the front, three-quarter, side, or
-back, whole or only its head or a region such as the feet, one view or several
-side by side, optionally under a PNG or JPEG reference image, at a fitted or
-given scale, saves characters, and exports the character as VRM 1.0 or 0.0, with
-or without the body under clothes, for Blender, game engines, and VRM viewers.
-It can't change outfit or accessory textures or the colours of other custom items, import outfit custom items or
+vroid-cli opens characters from existing `.vroid` files, creates characters from
+VRoid's feminine and masculine bases, reads and sets the sliders in the Face and
+Body sections and the colours in the Face, Hairstyle, and Body sections, sets
+the base and shade colours of built-in outfit items, selects VRoid's built-in
+items (hairstyle parts, face parts and sets, body items, outfit items), draws a
+category's built-in item thumbnails labelled with their identifiers, adds,
+removes, recolours, places, and reshapes built-in accessories (glasses, cat and
+rabbit ears, cat, fox, and rabbit tails, hats), including their bone and shape
+sliders, hides, locks, and renames any worn accessory, imports accessories from
+`.vroidcustomitem` files the user provides and places, recolours, and reshapes
+them, exports worn accessories to such files, renders the character to PNG from
+the front, three-quarter, side, or back, whole or only its head or a region such
+as the feet, one view or several side by side, optionally under a PNG or JPEG
+reference image, at a fitted or given scale, saves characters, and exports the
+character as VRM 1.0 or 0.0, with or without the body under clothes, for
+Blender, game engines, and VRM viewers. It can't change outfit or accessory
+textures or the colours of other custom items, import outfit custom items or
 XWear (`.xwear`) items such as bags and belts, design new custom items, create
 characters from VRoid's sample models (`open` a sample's `.vroid` instead), or
 choose a VRM's licence or reduce its polygons, materials, or bones. To see the
@@ -301,14 +301,14 @@ and tails are accessories.
   `[0, 0.476·height/scale, 0]` for a body view `height` pixels tall. Front and
   back views ignore z, and side views x, so one view is enough to find a point
   for that view.
-- `reference` puts an existing PNG or JPEG, such as the user's turnaround, in
-  a row above the views as wide as all of them and as tall as one, scaled to
-  fit without changing its aspect ratio. List the views in the reference's
-  order to compare each with the one above it; they line up view for view
-  when the row has the reference's proportions, such as four 512 by 1024
-  views under a 2:1 four-view turnaround. Transparent areas show the
-  background. The reference keeps its own scale, not the character's. The
-  reference is always drawn whole, so for a head view or a region, first crop
+- `reference` puts an existing PNG or JPEG, such as the user's turnaround, in a
+  row above the views as wide as all of them and as tall as one, scaled to fit
+  without changing its aspect ratio. List the views in the reference's order to
+  compare each with the one above it; they line up view for view when the row
+  has the reference's proportions, such as four 512 by 1024 views under a 2:1
+  four-view turnaround. Transparent areas show the background. The reference
+  keeps its own scale, not the character's. The reference is always drawn whole,
+  so for a head view or a region that shows only part of the body, first crop
   the same part of one of its views, with the proportions of the view you
   render, and render that view alone under it. For a square front head view,
   crop a square around the front head, here 240 pixels wide and 136 right of and
@@ -332,12 +332,11 @@ and tails are accessories.
 - Each `render` result reports `scale` in pixels per metre; pass it back as
   `scale` to keep it, and renders of one view, frame, and size at one scale line
   up: the floor and centre line (body), or the neck and head (head), stay at the
-  same pixels. A scale that would cut off the character in
-  a requested view is refused, and the error names the largest that fits, edge
-  to edge. For before and after images of an edit that may make the character
-  taller or wider, multiply the "before" render's reported `scale` by 0.9,
-  render the "before" again at that, and render the "after" at the same.
-  `scale` is at least 1.
+  same pixels. A scale that would cut off the character in a requested view is
+  refused, and the error names the largest that fits, edge to edge. For before
+  and after images of an edit that may make the character taller or wider,
+  multiply the "before" render's reported `scale` by 0.9, render the "before"
+  again at that, and render the "after" at the same. `scale` is at least 1.
 - `{"method": "new", "base": "Preset_F"}` (or `"Preset_M"`) starts a character
   from VRoid's feminine (or masculine) base instead of `open`; it works
   offline and wears only built-in items. It has no file until `save`, and one
