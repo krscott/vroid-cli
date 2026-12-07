@@ -42,6 +42,7 @@ vroid-cli alice '{"method": "save", "path": "./alice-v2.vroid"}'
 vroid-cli alice '{"method": "export_vrm", "path": "./alice.vrm", "title": "Alice", "author": "Sam"}'
 vroid-cli alice '{"method": "render", "path": "./alice-side.png", "view": "side"}'
 vroid-cli alice '{"method": "render", "path": "./alice-views.png", "view": ["front", "three_quarter", "side", "back"], "width": 512, "height": 1024, "reference": "./turnaround.png"}'
+vroid-cli alice '{"method": "render", "path": "./alice-feet.png", "view": ["front", "side"], "frame": {"center": [0, 0.12, 0], "height": 0.5}}'
 vroid-cli alice '{"method": "stop"}'
 ```
 
@@ -62,11 +63,11 @@ including their bone and shape sliders, hides, locks, and renames any worn
 accessory, imports accessories from `.vroidcustomitem` files the user provides
 and places, recolours, and reshapes them, exports worn accessories to such
 files, renders the character to PNG from the front, three-quarter, side, or
-back, one view or several side by side, optionally under a PNG or JPEG
-reference image, at a fitted or given scale, saves characters, and exports the
-character as VRM 1.0 or 0.0, with or without the body under clothes, for
-Blender, game engines, and VRM viewers. It can't change outfit or accessory
-textures or the colours of other custom items, import outfit custom items or
+back, whole or only its head or a region such as the feet, one view or several
+side by side, optionally under a PNG or JPEG reference image, at a fitted or
+given scale, saves characters, and exports the character as VRM 1.0 or 0.0, with
+or without the body under clothes, for Blender, game engines, and VRM viewers.
+It can't change outfit or accessory textures or the colours of other custom items, import outfit custom items or
 XWear (`.xwear`) items such as bags and belts, design new custom items, create
 characters from VRoid's sample models (`open` a sample's `.vroid` instead), or
 choose a VRM's licence or reduce its polygons, materials, or bones. To see the
@@ -280,24 +281,53 @@ and tails are accessories.
   height or more. Narrower views leave the spare height above the head: a
   512 by 1024 head view leaves about the top half empty. Render head views
   in their own square or wide image.
+- A region frame shows any other part, such as boots, gloves, or a tail tip:
+  `"frame": {"center": [x, y, z], "height": h}` puts one point at the centre of
+  every view and shows `h` metres from bottom to top, cutting off what lies
+  outside. The point is in metres from the floor under the character: +x is the
+  character's right, +y up, +z forward. Good starts in square views, for
+  characters near a base's proportions:
+
+  | Part | Feminine base | Masculine base |
+  | --- | --- | --- |
+  | Feet | `[0, 0.12, 0]`, 0.5 | `[0, 0.12, 0]`, 0.5 |
+  | Left hand | `[-0.47, 0.95, 0.07]`, 0.25 | `[-0.53, 1.04, 0.06]`, 0.25 |
+
+  The right hand has +x; the side view shows the left one, which is nearer.
+  Renders of one region, view, and size line up whatever is worn. A region's
+  height sets its scale, so `scale` is refused with it; for a given scale, use
+  the view's `height` in pixels divided by it. A blank image means the region
+  misses the character.
+- To find the point to centre a region on, read it off an earlier render, with
+  that result's `scale`. For a pixel `l` left of a view's centre and `u` above
+  it, negative to the right or below, y is cy + u/scale, and the front view
+  gives x as cx + l/scale, the back view x as cx − l/scale, and the side view z
+  as cz + l/scale. `[cx, cy, cz]` is the region's centre, or
+  `[0, 0.476·height/scale, 0]` for a body view `height` pixels tall.
 - `reference` puts an existing PNG or JPEG, such as the user's turnaround, in
   a row above the views as wide as all of them and as tall as one, scaled to
   fit without changing its aspect ratio. List the views in the reference's
   order to compare each with the one above it; they line up view for view
   when the row has the reference's proportions, such as four 512 by 1024
   views under a 2:1 four-view turnaround. Transparent areas show the
-  background. The reference keeps its own scale, not the character's.
+  background. The reference keeps its own scale, not the character's. The
+  reference is always drawn whole, so for a head view or a region, crop the same
+  part of one of its views first and render that view alone under it, such as
+  the front head from a turnaround of four views:
+  `nix run nixpkgs#imagemagick -- turnaround.png -crop 25%x20%+0+0 +repage head.png`
 - The body frame fits everything worn, so an item or edit that makes the
   character taller or wider, such as an ahoge, a hat, or a long top, changes
   the scale. A body view leaves room on both sides of the centre line for the
   farthest anything reaches from it in any direction, so anything that sticks
   out, such as a tail, shrinks the character in every view: in 512 by 1024
-  views, a cat tail makes it about a quarter smaller. Hidden accessories don't
-  affect framing, so to compare the body with a reference at its size without
-  such an accessory, set `"hidden": true` on its accessory entry in
-  `accessories` `worn`, `apply` that list, render, and apply the result's
-  `undo`. Wider views leave more room too, but a reference row then no longer
-  lines up view for view. Each result reports `scale` in pixels per metre; pass
+  views, a cat tail makes it about a quarter smaller. To compare the body with a
+  reference at its size, render a region instead, which lets the tail run off
+  the edges: a height h a little above the character's, and the centre
+  `[0, 0.476·h, 0]`, which puts the floor where a body view has it, such as
+  `{"center": [0, 0.833, 0], "height": 1.75}`. If the accessory covers what you
+  compare, hide it: set `"hidden": true` on its accessory entry in `accessories`
+  `worn`, `apply` that list, render, and apply the result's `undo`. Each
+  result reports `scale` in pixels per metre; pass
   it back as `scale` to keep it, and renders of one view, frame, and size at
   one scale line up: the floor and centre line (body), or the neck and head
   (head), stay at the same pixels. A scale that would cut off the character in
@@ -394,7 +424,8 @@ bpy.ops.render.render(write_still=True)
   (2.4%) above the bottom edge and the origin on the vertical centre line. For
   `frame: "head"`, the neck joint (`J_Bip_C_Neck`) takes the floor's place and
   the head joint (`J_Bip_C_Head`) the centre line's: add the neck's z to the
-  camera's, and the head's x and y.
+  camera's, and the head's x and y. For a region with centre `[x, y, z]`, the
+  camera looks at (-x, -z, y): use y as its z, and add -x and -z to its x and y.
 - The character is up to three meshes, `Body`, `Face`, and `Hair`, so clothes
   and accessories are materials of `Body`. Inner tops, inner bottoms, most
   socks, and some gloves have no mesh: they are painted into the skin texture,

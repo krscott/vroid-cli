@@ -26,9 +26,9 @@ internal static class CharacterRender
     private static Vec Plain(dynamic value) => new((float)value.x, (float)value.y, (float)value.z);
 
     /// Renders `views` of `origin`, the root transform of the character's model,
-    /// side by side, each `width` x `height`, at one scale: `scale` pixels per
-    /// metre, or the largest that shows the frame with its margin. With
-    /// `reference`, an image file, a row above the views shows it. Returns the
+    /// side by side, each `width` x `height`, at one scale: the one a region's
+    /// height sets, or for another frame `scale` pixels per metre, or the largest
+    /// that shows the frame with its margin. With `reference`, an image file, a row above the views shows it. Returns the
     /// PNG bytes and the scale.
     internal static (byte[] Png, double Scale) Png(object origin, IReadOnlyList<View> views, Frame frame,
         int width, int height, string? reference, double? scale)
@@ -38,12 +38,23 @@ internal static class CharacterRender
         Vec forward = Plain(((dynamic)model).forward);
         var (parts, layers) = Visible(model);
         Vec position = Plain(((dynamic)model).position);
-        var extent = frame == Frame.Head
-            ? Framing.Head(parts, Bone(model, "Neck"), Bone(model, "Head"))
-            : Framing.Body(parts, position);
-        var size = Framing.Size(extent, views.Select(view => Framing.Direction(forward, view)), (double)width / height, height, scale);
+        double size;
+        Vec target;
+        if (frame is Frame.Region region)
+        {
+            size = region.Height / 2;
+            target = Framing.Target(region, position, forward);
+        }
+        else
+        {
+            var extent = frame is Frame.Head
+                ? Framing.Head(parts, Bone(model, "Neck"), Bone(model, "Head"))
+                : Framing.Body(parts, position);
+            size = Framing.Size(extent, views.Select(view => Framing.Direction(forward, view)), (double)width / height, height, scale);
+            target = Framing.Target(extent, size);
+        }
         var all = Box.Union(parts);
-        var shots = views.Select(view => Framing.Place(extent, size, all, forward, view)).ToArray();
+        var shots = views.Select(view => Framing.Place(target, size, all, forward, view)).ToArray();
         var (background, rendered) = Capture(shots, layers, width, height);
         var row = views.Count * width;
         var top = reference == null ? 0 : height;

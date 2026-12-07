@@ -4,8 +4,8 @@
 # checking R-EDIT-1, R-EDIT-3, R-EDIT-5, R-EDIT-6, R-EDIT-7, R-EDIT-8,
 # R-EDIT-9, R-EDIT-11, R-EDIT-12, R-EDIT-13, R-EDIT-14 except its by-hand
 # offline check, R-EDIT-15, R-EDIT-16, R-EDIT-18 except its by-hand Blender
-# import, R-EDIT-19, R-SES-4, R-VIEW-1, R-VIEW-2, R-VIEW-4, R-VIEW-5, and
-# R-VIEW-6.
+# import, R-EDIT-19, R-SES-4, R-VIEW-1, R-VIEW-2, R-VIEW-4, R-VIEW-5,
+# R-VIEW-6, and R-VIEW-7.
 # Needs graphics access.
 set -euo pipefail
 shopt -s failglob
@@ -19,7 +19,7 @@ usage() {
         'then selects other Hairstyle Front and Outfit Tops items and adds cat and' \
         'rabbit ears, moving, placing, reshaping, renaming, hiding, and locking' \
         'the cat ears, undoing and redoing both edits and rendering at one scale' \
-        'before and after, undoes a removal of the cat ears and a refused cat' \
+        'and one region before and after, undoes a removal of the cat ears and a refused cat' \
         'tail, recolours the new top, undoing that and a later change of top,' \
         'exports VRM 1.0 and 0.0 files, saves a copy, renders each view alone' \
         'and all four in one render under a reference,' \
@@ -462,6 +462,23 @@ kept=$(jq -n --argjson fitted "$fitted" '$fitted * 0.8')
 render front body 512 512 "$out/scale-before.png" "{\"scale\": $kept}" | jq -e --argjson kept "$kept" '.scale == $kept' >/dev/null ||
     fatal "render did not keep scale $kept"
 check_png render "$out/scale-before.png" body 512 512
+# Render a region 0.8 m tall in 512 pixels, 640 per metre: VIEW CENTER PATH.
+render_region() {
+    render "$1" body 512 512 "$3" "{\"frame\": {\"center\": $2, \"height\": 0.8}}" | jq -e '(.scale - 640 | fabs) < 0.001' >/dev/null ||
+        fatal "a region 0.8 m tall is not at 640 pixels per metre; see $3"
+}
+# With the floor 0.2 m below the region's centre, it is at row 384. Moving the
+# centre 0.05 m to the character's right moves the feet 32 pixels right in the
+# front view, and moving it as far forward does so in the side view (R-VIEW-7).
+for item in 'front|[0.05, 0.2, 0]' 'side|[0, 0.2, 0.05]'; do
+    IFS='|' read -r view moved <<<"$item"
+    render_region "$view" '[0, 0.2, 0]' "$out/region-$view-before.png"
+    render_region "$view" "$moved" "$out/region-$view-moved.png"
+    read -r row left right <<<"$(check_png feet "$out/region-$view-before.png")"
+    ((row >= 374 && row <= 404)) || fatal "the feet end at row $row, not near 384; see $out/region-$view-before.png"
+    [[ $(check_png feet "$out/region-$view-moved.png") == "$row $((left + 32)) $((right + 32))" ]] ||
+        fatal "the feet did not move 32 pixels right; compare $out/region-$view-before.png and $out/region-$view-moved.png"
+done
 result=$(vroid "$request")
 undo "$result" "$out/before-items.json"
 before=$(rebuilt)
@@ -472,6 +489,11 @@ feet_before=$(check_png feet "$out/scale-before.png")
 feet_after=$(check_png feet "$out/scale-after.png")
 [[ $feet_before == "$feet_after" ]] ||
     fatal "the feet moved from $feet_before to $feet_after at scale $kept; compare $out/scale-before.png and $out/scale-after.png"
+for view in front side; do
+    render_region "$view" '[0, 0.2, 0]' "$out/region-$view-after.png"
+    [[ $(check_png feet "$out/region-$view-before.png") == "$(check_png feet "$out/region-$view-after.png")" ]] ||
+        fatal "the feet moved in a region; compare $out/region-$view-before.png and $out/region-$view-after.png"
+done
 render front body 512 512 "$out/scale-refitted.png" | jq -e --argjson fitted "$fitted" '.scale < $fitted' >/dev/null ||
     fatal "the fitted scale did not shrink with the ears"
 if refusal=$(render front body 512 512 "$out/scale-too-large.png" "{\"scale\": $fitted}" 2>&1); then

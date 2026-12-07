@@ -202,13 +202,15 @@ var views = Enum.GetValues<View>();
 Shot BodyShot(Box[] boxes, Vec forward, View view, double aspect, int height = 1000, double? scale = null)
 {
     var extent = Framing.Body(boxes, origin);
-    return Framing.Place(extent, Framing.Size(extent, new[] { Framing.Direction(forward, view) }, aspect, height, scale), Box.Union(boxes), forward, view);
+    var size = Framing.Size(extent, new[] { Framing.Direction(forward, view) }, aspect, height, scale);
+    return Framing.Place(Framing.Target(extent, size), size, Box.Union(boxes), forward, view);
 }
 
 Shot HeadShot(Box[] boxes, Vec forward, View view, double aspect, int height = 1000, double? scale = null)
 {
     var extent = Framing.Head(boxes, neck, head);
-    return Framing.Place(extent, Framing.Size(extent, new[] { Framing.Direction(forward, view) }, aspect, height, scale), Box.Union(boxes), forward, view);
+    var size = Framing.Size(extent, new[] { Framing.Direction(forward, view) }, aspect, height, scale);
+    return Framing.Place(Framing.Target(extent, size), size, Box.Union(boxes), forward, view);
 }
 
 // Position of `point` in the image plane of `shot`: right, up, and depth.
@@ -221,7 +223,8 @@ Shot HeadShot(Box[] boxes, Vec forward, View view, double aspect, int height = 1
     var offset = point - shot.Target;
     var toCamera = shot.Position - point;
     var depth = toCamera.X * x + toCamera.Z * z;
-    return (offset.X * z - offset.Z * x, offset.Y, depth);
+    // In a left-handed space, a camera on +Z looking back has -X on its right.
+    return (offset.Z * x - offset.X * z, offset.Y, depth);
 }
 
 // Where `point` lands in an image `height` pixels tall: pixels right of the
@@ -346,7 +349,7 @@ Test("a scale that would cut off the character in a requested view is refused, n
                 Check(named >= fitted, $"the largest scale {named} is below the fitted {fitted}");
                 // At the named scale nothing is cut off; just above it, something is.
                 var size = Framing.Size(extent, direction, aspect, 1000, named);
-                Shows(Framing.Place(extent, size, Box.Union(dressed), forward, view), aspect, dressed, $"{view} body at scale {named}", margin: 1);
+                Shows(Framing.Place(Framing.Target(extent, size), size, Box.Union(dressed), forward, view), aspect, dressed, $"{view} body at scale {named}", margin: 1);
                 try
                 {
                     Framing.Size(extent, direction, aspect, 1000, named + 0.002);
@@ -405,11 +408,52 @@ Test("a head view shows every mesh above the neck and the top, not the arms", _ 
             }
 });
 
+JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+
+// R-VIEW-7
+Test("every view of a region centres its point, whatever the character wears", _ =>
+{
+    var region = (Frame.Region)Framing.ParseFrame(Json("""{"center": [0.48, 0.93, 0.07], "height": 0.25}"""));
+    Check(region == new Frame.Region(new Vec(0.48, 0.93, 0.07), 0.25), $"parsed {region}");
+    var stands = new Vec(0.2, 0.1, -0.3);
+    foreach (var forward in forwards)
+    {
+        var target = Framing.Target(region, stands, forward);
+        foreach (var view in views)
+        {
+            var plain = Framing.Place(target, region.Height / 2, Box.Union(parts), forward, view);
+            var worn = Framing.Place(target, region.Height / 2, Box.Union(dressed), forward, view);
+            // An image 500 pixels tall of 0.25 m has 2000 pixels per metre.
+            Check(Math.Abs(Framing.Scale(plain.Size, 500) - 2000) < 1e-9, $"{view} scale is {Framing.Scale(plain.Size, 500)}");
+            // The floor point under the character shows where the centre is: 0.48 m
+            // to the character's right, which a front view has on its left, 0.93 m
+            // up, and 0.07 m forward, which a side view has on its left.
+            var (right, up, _) = Project(plain, stands);
+            var (wornRight, wornUp, _) = Project(worn, stands);
+            var expected = view switch
+            {
+                View.Front => 0.48,
+                View.Back => -0.48,
+                View.Side => 0.07,
+                _ => (0.48 + 0.07) / Math.Sqrt(2),
+            };
+            Check(Math.Abs(right - expected) < 1e-9 && Math.Abs(up + 0.93) < 1e-9, $"{view} has the floor at {right}, {up}");
+            Check(Math.Abs(wornRight - right) < 1e-9 && Math.Abs(wornUp - up) < 1e-9, $"{view} moved with the hat and tail");
+            foreach (var corner in dressed.SelectMany(Corners))
+            {
+                var (_, _, depth) = Project(worn, corner);
+                Check(depth > worn.Near && depth < worn.Far, $"{view} clips corner {corner}");
+            }
+        }
+    }
+});
+
 Test("unknown views and frames are refused", _ =>
 {
     foreach (var name in new[] { "front", "three_quarter", "side", "back" }) Framing.ParseView(name);
-    foreach (var name in new[] { "body", "head" }) Framing.ParseFrame(name);
-    foreach (var parse in new Action[] { () => Framing.ParseView("left"), () => Framing.ParseFrame("face") })
+    Check(Framing.ParseFrame(Json("\"body\"")) is Frame.Body, "body is not the body frame");
+    Check(Framing.ParseFrame(Json("\"head\"")) is Frame.Head, "head is not the head frame");
+    foreach (var parse in new Action[] { () => Framing.ParseView("left"), () => Framing.ParseFrame(Json("\"face\"")) })
     {
         try
         {

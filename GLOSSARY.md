@@ -188,7 +188,12 @@ back.
 _Avoid_: angle, view (for what VRoid's editor shows)
 
 **Frame**:
-The part of the character a view shows: the body or the head.
+The part of the character a view shows: the body, the head, or a region.
+
+**Region**:
+A frame given by a centre point and a height, which cuts off what lies outside
+it.
+_Avoid_: crop, close-up
 
 **Render**:
 One image of one or more views at one scale.
