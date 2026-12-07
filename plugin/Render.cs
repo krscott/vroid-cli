@@ -28,8 +28,8 @@ internal static class CharacterRender
     /// Renders `views` of `origin`, the root transform of the character's model,
     /// side by side, each `width` x `height`, at one scale: the one a region's
     /// height sets, or for another frame `scale` pixels per metre, or the largest
-    /// that shows the frame with its margin. With `reference`, an image file, a row above the views shows it. Returns the
-    /// PNG bytes and the scale.
+    /// that shows the frame with its margin. With `reference`, an image file, a
+    /// row above the views shows it. Returns the PNG bytes and the scale.
     internal static (byte[] Png, double Scale) Png(object origin, IReadOnlyList<View> views, Frame frame,
         int width, int height, string? reference, double? scale)
     {

@@ -19,8 +19,8 @@ usage() {
         'then selects other Hairstyle Front and Outfit Tops items and adds cat and' \
         'rabbit ears, moving, placing, reshaping, renaming, hiding, and locking' \
         'the cat ears, undoing and redoing both edits and rendering at one scale' \
-        'and one region before and after, undoes a removal of the cat ears and a refused cat' \
-        'tail, recolours the new top, undoing that and a later change of top,' \
+        'and one region before and after, undoes a removal of the cat ears and a' \
+        'refused cat tail, recolours the new top, undoing that and a later change of top,' \
         'exports VRM 1.0 and 0.0 files, saves a copy, renders each view alone' \
         'and all four in one render under a reference,' \
         'draws the thumbnails of those two categories, restarts, checks the' \

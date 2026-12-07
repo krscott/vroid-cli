@@ -546,7 +546,7 @@ def one_view_error(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
 
 
 class Region(Model):
-    """Part of the character to show, whatever it cuts off at the edges."""
+    """A frame around a centre point, which cuts off what lies outside it."""
 
     center: Annotated[
         list[Annotated[float, Field(ge=-10, le=10)]],
@@ -586,8 +586,8 @@ class Render(Model):
     make the character taller or wider change it; pass `scale` from an earlier
     result to keep it. At one scale and size, the floor and the character's
     centre line (body), or its neck and head (head), stay at the same pixels.
-    A region has the scale its height sets, so renders of one region and size
-    line up.
+    A region has the scale its height sets, so renders of one region, view, and
+    size line up.
     """
 
     method: Literal["render"]

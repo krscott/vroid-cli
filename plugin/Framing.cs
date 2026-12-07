@@ -63,7 +63,7 @@ public sealed record Extent(Vec Anchor, double Above, double Below, IReadOnlyLis
 
 public static class Framing
 {
-    /// Space around the framed region, as a factor of its size.
+    /// Space around what a body or head frame shows, as a factor of its size.
     public const double Margin = 1.05;
 
     public static View ParseView(string name) => name switch
