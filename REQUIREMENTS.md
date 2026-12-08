@@ -450,9 +450,9 @@ backfill unrelated requirements.
 
 - **R-VIEW-1** [manual] `render` writes a PNG of the open character from the
   front, three-quarter, side, or back, or of several of these views side by
-  side, each at the requested size and framed to show the whole character or
-  its whole head on a plain background. Every view in one image has the same
-  scale.
+  side, each at the requested size and framed to show the whole character, its
+  whole head, or a region (R-VIEW-7) on a plain background. Every view in one
+  image has the same scale.
 
   Rationale: Agents judge edits by comparing the character with reference
   turnarounds. Screenshots of VRoid's window include its editor's panels, cut
@@ -526,3 +526,22 @@ backfill unrelated requirements.
   again at that scale. It checks that the character's lowest row and centre
   column are unchanged, that a fitted render now reports a smaller scale, and
   that the first fitted scale is now refused with no destination written.
+
+- **R-VIEW-7** [manual] `render` given a region, a point in metres from the
+  floor under the character and a height in metres, centres every view on that
+  point, shows that height, and cuts off what lies outside. Renders of one
+  region, view, and size line up, whatever the character wears. The region sets
+  the scale, so `render` refuses a region together with a scale.
+
+  Rationale: Agents check small parts, such as boots and gloves, and compare
+  the body with a reference while the character wears a tail. A fitted render
+  shows the first too small and shrinks for the second, so agents in
+  evaluations cropped large renders with other tools and hid the tail around
+  each render. Cutting off part of the character is safe here because the
+  request names what to show.
+
+  Manual test: `just gui-smoke` renders the front and side of a region around
+  the feet. It checks the reported scale, that the feet stand at the row the
+  region puts the floor at, that they stay at the same pixels after an edit that
+  makes the character taller, and that moving the region to the character's
+  right or forward moves them by that distance.

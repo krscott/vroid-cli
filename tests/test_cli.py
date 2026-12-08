@@ -1215,7 +1215,15 @@ def test_status_of_a_new_session_is_one_json_value(tmp_path: Path) -> None:
         ({"path": "missing/view.png"}, "is not a directory"),
         ({"path": "existing.png"}, "path: refusing to overwrite"),
         ({"view": "left"}, "view: expected one of front, three_quarter"),
-        ({"frame": "face"}, "frame: Input should be 'body' or 'head'"),
+        ({"frame": "face"}, 'frame: expected "body", "head", or a region'),
+        ({"frame": {"center": [0, 1, 0]}}, "frame: expected"),
+        ({"frame": {"center": [0, 1], "height": 1}}, "frame: expected"),
+        ({"frame": {"center": [0, 11, 0], "height": 1}}, "from -10 to 10"),
+        ({"frame": {"center": [0, 1, 0], "height": 0}}, "from 0.01 to 10"),
+        (
+            {"frame": {"center": [0, 1, 0], "height": 1}, "scale": 640},
+            "for 640 pixels per metre set the region's height to 1.6",
+        ),
         ({"width": 15}, "width: Input should be greater than or equal to 16"),
         ({"height": 4097}, "height: Input should be less than or equal to 4096"),
         ({"width": 512.0}, "width: Input should be a valid integer"),
@@ -1234,7 +1242,7 @@ def test_status_of_a_new_session_is_one_json_value(tmp_path: Path) -> None:
 def test_invalid_render_requests_are_refused_without_state(
     tmp_path: Path, fields: dict[str, Any], reason: str
 ) -> None:
-    # R-CLI-3, R-VIEW-3, R-VIEW-5
+    # R-CLI-3, R-VIEW-3, R-VIEW-5, R-VIEW-7
     (tmp_path / "existing.png").write_bytes(b"earlier image")
     (tmp_path / "ref.png").write_bytes(PNG_SIGNATURE)
     (tmp_path / "notes.png").write_text("not an image")
@@ -1291,12 +1299,21 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
             {"view": ["front"], "reference": "ref.jpg"},
             {"view": ["front"], "reference": "Z:{tmp}/ref.jpg", "scale": None},
         ),
+        (
+            {"view": "side", "frame": {"center": [0, 0.12, 0], "height": 0.4}},
+            {
+                "view": ["side"],
+                "frame": {"center": [0, 0.12, 0], "height": 0.4},
+                "reference": None,
+                "scale": None,
+            },
+        ),
     ],
 )
-def test_render_sends_a_list_of_views_and_a_wine_reference_path(
+def test_render_sends_views_frames_and_a_wine_reference_path(
     tmp_path: Path, fields: dict[str, Any], expected: dict[str, Any]
 ) -> None:
-    # R-VIEW-1, R-VIEW-5, R-VIEW-6
+    # R-VIEW-1, R-VIEW-5, R-VIEW-6, R-VIEW-7
     (tmp_path / "ref.jpg").write_bytes(b"\xff\xd8\xff\xe0 JFIF")
     rpc = bridge(tmp_path)
     with answer(rpc, writes_file(b"written")) as received:

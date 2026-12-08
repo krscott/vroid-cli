@@ -86,15 +86,16 @@ ignores itself in Git.
 `render` writes a PNG of the open character on a plain background, without
 changing the character or what VRoid's editor shows. It shows the front,
 three-quarter, side, or back of the whole character, or of its head with
-`"frame": "head"`, or several views side by side, optionally under a reference
-image. Views are orthographic, and the views in one image share their scale,
-like a character turnaround. An item that makes the character taller or wider
-changes the fitted scale; pass a result's `scale` back to keep it, so before
-and after renders line up:
+`"frame": "head"`, or of any region around a point, such as the feet, or several
+views side by side, optionally under a reference image. Views are orthographic,
+and the views in one image share their scale, like a character turnaround. An
+item that makes the character taller or wider changes the fitted scale; pass a
+result's `scale` back to keep it, so before and after renders line up:
 
 ```sh
 vroid-cli demo '{"method": "render", "path": "./side.png", "view": "side"}'
 vroid-cli demo '{"method": "render", "path": "./face.png", "view": "front", "frame": "head"}'
+vroid-cli demo '{"method": "render", "path": "./feet.png", "view": ["front", "side"], "frame": {"center": [0, 0.12, 0], "height": 0.6}}'
 vroid-cli demo '{"method": "render", "path": "./views.png", "view": ["front", "three_quarter", "side", "back"], "width": 512, "height": 1024, "reference": "./turnaround.png"}'
 ```
 

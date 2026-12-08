@@ -545,6 +545,35 @@ def one_view_error(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
         ) from None
 
 
+class Region(Model):
+    """A frame around a centre point, which cuts off what lies outside it."""
+
+    center: Annotated[
+        list[Annotated[float, Field(ge=-10, le=10)]],
+        Field(min_length=3, max_length=3),
+    ] = Field(
+        description="[x, y, z], the point at the centre of every view, in metres "
+        "from the floor under the character: x to the character's right, y up, "
+        "and z forward"
+    )
+    height: Annotated[float, Field(ge=0.01, le=10)] = Field(
+        description="metres from the bottom edge of a view to its top edge; the "
+        "width follows from the view's proportions"
+    )
+
+
+def one_frame_error(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
+    # Without this, a bad value gets one error per union member.
+    try:
+        return handler(value)
+    except ValidationError:
+        raise ValueError(
+            'expected "body", "head", or a region as {"center": [x, y, z], '
+            '"height": h} in metres, with x, y, and z from -10 to 10 and h from '
+            "0.01 to 10"
+        ) from None
+
+
 # File signatures of the reference image formats Unity decodes.
 IMAGE_SIGNATURES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")
 
@@ -557,6 +586,8 @@ class Render(Model):
     make the character taller or wider change it; pass `scale` from an earlier
     result to keep it. At one scale and size, the floor and the character's
     centre line (body), or its neck and head (head), stay at the same pixels.
+    A region has the scale its height sets, so renders of one region, view, and
+    size line up.
     """
 
     method: Literal["render"]
@@ -568,10 +599,13 @@ class Render(Model):
         description="one view, or a list drawn left to right; three_quarter and "
         "side show the character's left side"
     )
-    frame: Literal["body", "head"] = Field(
+    frame: Annotated[
+        Literal["body", "head"] | Region, WrapValidator(one_frame_error)
+    ] = Field(
         "body",
         description="body fits the whole character; head fits everything "
-        "above the neck, so a front head view is a face close-up",
+        "above the neck, so a front head view is a face close-up; a region "
+        "shows one part, such as the feet, and cuts off the rest",
     )
     width: ImageSize = Field(1024, description="pixels per view")
     height: ImageSize = Field(1024, description="pixels per view")
@@ -585,7 +619,7 @@ class Render(Model):
         None,
         description="pixels per metre, such as an earlier result's `scale` or a "
         "fraction of it; omit it to fit the frame. Refused if it would cut off "
-        "the character.",
+        "the character, and with a region, whose height sets the scale.",
     )
 
     @field_validator("path")
@@ -620,6 +654,12 @@ class Render(Model):
             raise ValueError(
                 f"the image would be {width}x{height} pixels; at most "
                 f"{MAX_IMAGE} per side"
+            )
+        if isinstance(self.frame, Region) and self.scale is not None:
+            raise ValueError(
+                "a region's height sets its scale; omit scale, and for "
+                f"{self.scale:g} pixels per metre set the region's height to "
+                f"{self.height / self.scale:.6g}"
             )
         return self
 

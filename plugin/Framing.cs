@@ -1,6 +1,7 @@
 // Camera placement for `render`, without Unity dependencies so tests/protocol
 // can check it. Coordinates are Unity world space: left-handed, Y up.
 using System.Globalization;
+using System.Text.Json;
 
 namespace VroidBridge;
 
@@ -23,7 +24,17 @@ public readonly record struct Box(Vec Min, Vec Max)
 
 public enum View { Front, ThreeQuarter, Side, Back }
 
-public enum Frame { Body, Head }
+/// The part of the character a view shows.
+public abstract record Frame
+{
+    public sealed record Body : Frame;
+
+    public sealed record Head : Frame;
+
+    /// `Height` metres around `Center`, which is in metres from the floor under
+    /// the character: to its right, up, and forward.
+    public sealed record Region(Vec Center, double Height) : Frame;
+}
 
 /// An orthographic camera at `Position` looking horizontally at `Target`,
 /// showing `Size` world units above and below the target.
@@ -52,7 +63,7 @@ public sealed record Extent(Vec Anchor, double Above, double Below, IReadOnlyLis
 
 public static class Framing
 {
-    /// Space around the framed region, as a factor of its size.
+    /// Space around what a body or head frame shows, as a factor of its size.
     public const double Margin = 1.05;
 
     public static View ParseView(string name) => name switch
@@ -64,12 +75,22 @@ public static class Framing
         _ => throw new ArgumentException($"Unknown view: {name}"),
     };
 
-    public static Frame ParseFrame(string name) => name switch
+    /// A request's `frame`: "body", "head", or a region's `center` and `height`.
+    public static Frame ParseFrame(JsonElement frame)
     {
-        "body" => Frame.Body,
-        "head" => Frame.Head,
-        _ => throw new ArgumentException($"Unknown frame: {name}"),
-    };
+        if (frame.ValueKind == JsonValueKind.Object)
+        {
+            var center = frame.GetProperty("center");
+            return new Frame.Region(new Vec(center[0].GetDouble(), center[1].GetDouble(), center[2].GetDouble()),
+                frame.GetProperty("height").GetDouble());
+        }
+        return frame.GetString() switch
+        {
+            "body" => new Frame.Body(),
+            "head" => new Frame.Head(),
+            var name => throw new ArgumentException($"Unknown frame: {name}"),
+        };
+    }
 
     /// Unit vector from the character towards the camera. Three-quarter and
     /// side views show the character's left side, as turnaround sheets usually
@@ -153,13 +174,27 @@ public static class Framing
     /// Pixels per metre of a `Shot.Size` in an image `height` pixels tall.
     public static double Scale(double size, int height) => height / (2 * size);
 
-    /// Places the camera for `size`, with the anchor a fixed fraction of the
-    /// image height above its bottom edge and on its vertical centre line, so
-    /// renders at one scale and image size line up. The camera stands outside
-    /// `all`, the bounds of every part, so nothing is clipped.
-    public static Shot Place(Extent extent, double size, Box all, Vec forward, View view)
+    /// The centre of every view of `extent` at `size`. It puts the anchor a fixed
+    /// fraction of the image height above the bottom edge and on the vertical
+    /// centre line, so renders at one scale and image size line up.
+    public static Vec Target(Extent extent, double size) => extent.Anchor + new Vec(0, size / Margin, 0);
+
+    /// The centre of every view of `region`, for a character at `origin`. It does
+    /// not depend on the character's meshes, so renders of one region and image
+    /// size line up whatever is worn.
+    public static Vec Target(Frame.Region region, Vec origin, Vec forward)
     {
-        var target = extent.Anchor + new Vec(0, size / Margin, 0);
+        var ahead = Direction(forward, View.Front);
+        // The character's right is +X when it faces +Z.
+        var right = new Vec(ahead.Z, 0, -ahead.X);
+        return origin + right * region.Center.X + new Vec(0, region.Center.Y, 0) + ahead * region.Center.Z;
+    }
+
+    /// Places the camera to show `size` above and below `target`. It stands
+    /// outside `all`, the bounds of every part, so its near and far planes clip
+    /// nothing.
+    public static Shot Place(Vec target, double size, Box all, Vec forward, View view)
+    {
         var offset = target - all.Center;
         var extentOfAll = all.Max - all.Min;
         var reach = Math.Sqrt(extentOfAll.X * extentOfAll.X + extentOfAll.Y * extentOfAll.Y + extentOfAll.Z * extentOfAll.Z)

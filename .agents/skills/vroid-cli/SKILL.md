@@ -42,6 +42,7 @@ vroid-cli alice '{"method": "save", "path": "./alice-v2.vroid"}'
 vroid-cli alice '{"method": "export_vrm", "path": "./alice.vrm", "title": "Alice", "author": "Sam"}'
 vroid-cli alice '{"method": "render", "path": "./alice-side.png", "view": "side"}'
 vroid-cli alice '{"method": "render", "path": "./alice-views.png", "view": ["front", "three_quarter", "side", "back"], "width": 512, "height": 1024, "reference": "./turnaround.png"}'
+vroid-cli alice '{"method": "render", "path": "./alice-feet.png", "view": ["front", "side"], "frame": {"center": [0, 0.12, 0], "height": 0.6}}'
 vroid-cli alice '{"method": "stop"}'
 ```
 
@@ -50,19 +51,19 @@ field and result.
 
 ## Scope
 
-vroid-cli opens characters from existing `.vroid` files, creates characters
-from VRoid's feminine and masculine bases, reads and sets the sliders in the
-Face and Body sections and the colours in the Face, Hairstyle, and Body
-sections, sets the base and shade colours of built-in outfit items, selects
-VRoid's built-in items (hairstyle parts, face parts and sets, body items,
-outfit items), draws a category's built-in item thumbnails labelled with their
-identifiers, adds, removes, recolours, places, and reshapes built-in
-accessories (glasses, cat and rabbit ears, cat, fox, and rabbit tails, hats),
-including their bone and shape sliders, hides, locks, and renames any worn
-accessory, imports accessories from `.vroidcustomitem` files the user provides
-and places, recolours, and reshapes them, exports worn accessories to such
-files, renders the character to PNG from the front, three-quarter, side, or
-back, one view or several side by side, optionally under a PNG or JPEG
+vroid-cli opens characters from existing `.vroid` files, creates characters from
+VRoid's feminine and masculine bases, reads and sets the sliders in the Face and
+Body sections and the colours in the Face, Hairstyle, and Body sections, sets
+the base and shade colours of built-in outfit items, selects VRoid's built-in
+items (hairstyle parts, face parts and sets, body items, outfit items), draws a
+category's built-in item thumbnails labelled with their identifiers, adds,
+removes, recolours, places, and reshapes built-in accessories (glasses, cat and
+rabbit ears, cat, fox, and rabbit tails, hats), including their bone and shape
+sliders, hides, locks, and renames any worn accessory, imports accessories from
+`.vroidcustomitem` files the user provides and places, recolours, and reshapes
+them, exports worn accessories to such files, renders the character to PNG from
+the front, three-quarter, side, or back, whole or only its head or a region such
+as the feet, one view or several side by side, optionally under a PNG or JPEG
 reference image, at a fitted or given scale, saves characters, and exports the
 character as VRM 1.0 or 0.0, with or without the body under clothes, for
 Blender, game engines, and VRM viewers. It can't change outfit or accessory
@@ -280,32 +281,62 @@ and tails are accessories.
   height or more. Narrower views leave the spare height above the head: a
   512 by 1024 head view leaves about the top half empty. Render head views
   in their own square or wide image.
-- `reference` puts an existing PNG or JPEG, such as the user's turnaround, in
-  a row above the views as wide as all of them and as tall as one, scaled to
-  fit without changing its aspect ratio. List the views in the reference's
-  order to compare each with the one above it; they line up view for view
-  when the row has the reference's proportions, such as four 512 by 1024
-  views under a 2:1 four-view turnaround. Transparent areas show the
-  background. The reference keeps its own scale, not the character's.
+- A region frame shows any other part, such as boots, gloves, or a tail tip:
+  `"frame": {"center": [x, y, z], "height": h}` puts one point at the centre of
+  every view and shows `h` metres from bottom to top, cutting off what lies
+  outside. The point is in metres from the floor under the character: +x is the
+  character's right, +y up, +z forward. In square views, start with a height of
+  0.6 around `[0, 0.12, 0]` for the feet, and of 0.25 around
+  `[-0.47, 0.95, 0.07]` (feminine base) or `[-0.53, 1.04, 0.06]` (masculine
+  base) for the left hand. The right hand has +x, but the side view shows the
+  left one, which is nearer. Renders of one region, view, and size line up
+  whatever is worn. The region sets the scale, so `scale` is refused with it;
+  for s pixels per metre, set h to the view's height in pixels divided by s. A
+  blank image means the region misses the character.
+- To find the point to centre a region on, read it off an earlier render, with
+  that result's `scale`. For a pixel `l` left of its view's own centre and `u`
+  above it, negative to the right or below, y is cy + u/scale, and the front
+  view gives x as cx + l/scale, the back view x as cx − l/scale, and the side
+  view z as cz + l/scale. `[cx, cy, cz]` is the region's centre, or
+  `[0, 0.476·height/scale, 0]` for a body view `height` pixels tall. Front and
+  back views ignore z, and side views x, so one view is enough to find a point
+  for that view.
+- `reference` puts an existing PNG or JPEG, such as the user's turnaround, in a
+  row above the views as wide as all of them and as tall as one, scaled to fit
+  without changing its aspect ratio. List the views in the reference's order to
+  compare each with the one above it; they line up view for view when the row
+  has the reference's proportions, such as four 512 by 1024 views under a 2:1
+  four-view turnaround. Transparent areas show the background. The reference
+  keeps its own scale, not the character's. The reference is always drawn whole,
+  so for a head view or a region that shows only part of the body, first crop
+  the same part of one of its views, with the proportions of the view you
+  render, and render that view alone under it. For a square front head view,
+  crop a square around the front head, here 240 pixels wide and 136 right of and
+  30 below the image's top left corner:
+  `nix run nixpkgs#imagemagick -- turnaround.png -crop 240x240+136+30 +repage head.png`
 - The body frame fits everything worn, so an item or edit that makes the
   character taller or wider, such as an ahoge, a hat, or a long top, changes
   the scale. A body view leaves room on both sides of the centre line for the
   farthest anything reaches from it in any direction, so anything that sticks
   out, such as a tail, shrinks the character in every view: in 512 by 1024
-  views, a cat tail makes it about a quarter smaller. Hidden accessories don't
-  affect framing, so to compare the body with a reference at its size without
-  such an accessory, set `"hidden": true` on its accessory entry in
+  views, a cat tail makes it about a quarter smaller. To compare the body with a
+  reference at its size, render a region instead, which lets the tail run off
+  the edges. The centre `[0, 0.476·h, 0]` puts the floor where a body view has
+  it. In 512 by 1024 views, the arms need an h of about 2.25 on the feminine
+  base, so `{"center": [0, 1.071, 0], "height": 2.25}`, and 2.5 on the masculine
+  base. If you have a body view of the same size without the tail, its `height`
+  divided by its `scale` is the h that matches it. If the accessory covers what
+  you compare, hide it: set `"hidden": true` on its accessory entry in
   `accessories` `worn`, `apply` that list, render, and apply the result's
-  `undo`. Wider views leave more room too, but a reference row then no longer
-  lines up view for view. Each result reports `scale` in pixels per metre; pass
-  it back as `scale` to keep it, and renders of one view, frame, and size at
-  one scale line up: the floor and centre line (body), or the neck and head
-  (head), stay at the same pixels. A scale that would cut off the character in
-  a requested view is refused, and the error names the largest that fits, edge
-  to edge. For before and after images of an edit that may make the character
-  taller or wider, multiply the "before" render's reported `scale` by 0.9,
-  render the "before" again at that, and render the "after" at the same.
-  `scale` is at least 1.
+  `undo`.
+- Each `render` result reports `scale` in pixels per metre; pass it back as
+  `scale` to keep it, and renders of one view, frame, and size at one scale line
+  up: the floor and centre line (body), or the neck and head (head), stay at the
+  same pixels. A scale that would cut off the character in a requested view is
+  refused, and the error names the largest that fits, edge to edge. For before
+  and after images of an edit that may make the character taller or wider,
+  multiply the "before" render's reported `scale` by 0.9, render the "before"
+  again at that, and render the "after" at the same. `scale` is at least 1.
 - `{"method": "new", "base": "Preset_F"}` (or `"Preset_M"`) starts a character
   from VRoid's feminine (or masculine) base instead of `open`; it works
   offline and wears only built-in items. It has no file until `save`, and one
@@ -394,7 +425,8 @@ bpy.ops.render.render(write_still=True)
   (2.4%) above the bottom edge and the origin on the vertical centre line. For
   `frame: "head"`, the neck joint (`J_Bip_C_Neck`) takes the floor's place and
   the head joint (`J_Bip_C_Head`) the centre line's: add the neck's z to the
-  camera's, and the head's x and y.
+  camera's, and the head's x and y. For a region with centre `[x, y, z]`, use
+  y as the camera's z, and add -x and -z to its x and y.
 - The character is up to three meshes, `Body`, `Face`, and `Hair`, so clothes
   and accessories are materials of `Body`. Inner tops, inner bottoms, most
   socks, and some gloves have no mesh: they are painted into the skin texture,
