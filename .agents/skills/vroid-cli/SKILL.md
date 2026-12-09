@@ -19,7 +19,8 @@ shell from the checkout, then `cd` to your work directory before the first
 directory and the session's state lives at its Git worktree root (Recovery,
 below). Where each command runs in a fresh shell, run
 `nix develop CHECKOUT -c CHECKOUT/scripts/dev/vroid-cli SESSION REQUEST` from
-your work directory, where `CHECKOUT` is the vroid-cli checkout. It supports VRoid Studio 2.16.0 on x86_64 Linux.
+your work directory, where `CHECKOUT` is the vroid-cli checkout. It supports
+VRoid Studio 2.16.0 on x86_64 Linux.
 
 Every command is `vroid-cli SESSION REQUEST`. `REQUEST` is a JSON object,
 `@path` to read one from a file, or `-` to read stdin. The first `launch` of a
