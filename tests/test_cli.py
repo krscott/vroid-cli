@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from vroid_cli.rpc import PROTOCOL
+from vroid_cli.schema import json_schema
 from vroid_cli.session import BRIDGE_LOADED, OUTDATED_INTEROP
 
 SOURCE = Path(__file__).resolve().parent.parent
@@ -29,6 +30,7 @@ def run_cli(
     cwd: Path | None = None,
     state: bool = True,
     stdin: str | None = None,
+    stdout: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
     environment = {k: v for k, v in os.environ.items() if k != "VROID_STATE_DIR"}
     # Keep the inherited path, which provides dependencies in the Nix build.
@@ -43,7 +45,8 @@ def run_cli(
         env=environment | (env or {}),
         input=stdin,
         text=True,
-        capture_output=True,
+        stdout=subprocess.PIPE if stdout is None else stdout,
+        stderr=subprocess.PIPE,
         timeout=20,
     )
 
@@ -404,14 +407,54 @@ def test_requests_are_read_from_files_and_stdin(tmp_path: Path) -> None:
 
 def test_agent_skill_includes_the_request_and_result_schema(tmp_path: Path) -> None:
     skill = SOURCE / ".agents/skills/vroid-cli/SKILL.md"
-    for flag in ["--agent-skill", "--help"]:
-        result = run_cli(tmp_path, flag, env={"VROID_CLI_SKILL": str(skill)})
+    result = run_cli(tmp_path, "--agent-skill", env={"VROID_CLI_SKILL": str(skill)})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(skill.read_text().rstrip())
+    text = result.stdout.split("```json\n", 1)[1].rsplit("```", 1)[0]
+    generated = json.loads(text)
+    assert set(generated["results"]) >= {"dump", "apply", "launch"}
+    assert "apply" in generated["request"]["discriminator"]["mapping"]
+
+
+def test_help_is_short_and_lists_every_method(tmp_path: Path) -> None:
+    for flag in ["--help", "-h"]:
+        result = run_cli(tmp_path, flag)
         assert result.returncode == 0, result.stderr
-        assert result.stdout.startswith(skill.read_text().rstrip())
-        text = result.stdout.split("```json\n", 1)[1].rsplit("```", 1)[0]
-        generated = json.loads(text)
-        assert set(generated["results"]) >= {"dump", "apply", "launch"}
-        assert "apply" in generated["request"]["discriminator"]["mapping"]
+        assert len(result.stdout.splitlines()) < 30
+        assert "--agent-skill prints the full guide" in result.stdout
+        listed = result.stdout.split("Methods:\n", 1)[1].split("\n\n", 1)[0]
+        methods = json_schema()["request"]["discriminator"]["mapping"]
+        assert sorted(listed.replace(",", " ").split()) == sorted(methods)
+
+
+@pytest.mark.parametrize(
+    ("args", "returncode"),
+    [
+        (["--agent-skill"], 0),
+        (["--help"], 0),
+        (["test", '{"method": "status"}'], 0),
+        (["test", '{"method": "nope"}'], 2),
+    ],
+)
+def test_a_closed_stdout_leaves_the_exit_status_to_the_command(
+    tmp_path: Path, args: list[str], returncode: int
+) -> None:
+    # R-CLI-4
+    skill = SOURCE / ".agents/skills/vroid-cli/SKILL.md"
+    read, write = os.pipe()
+    os.close(read)  # Every write to stdout now fails with EPIPE.
+    try:
+        result = run_cli(
+            tmp_path, *args, env={"VROID_CLI_SKILL": str(skill)}, stdout=write
+        )
+    finally:
+        os.close(write)
+    assert result.returncode == returncode, result.stderr
+    if returncode == 0:
+        assert result.stderr == ""
+    else:
+        assert result.stderr.startswith("vroid-cli: invalid request")
+        assert "Broken pipe" not in result.stderr
 
 
 def test_existing_save_destination_is_preserved(tmp_path: Path) -> None:
@@ -1291,6 +1334,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
     ("fields", "expected"),
     [
         ({"view": "side"}, {"view": ["side"], "reference": None, "scale": None}),
+        ({}, {"view": ["front"], "reference": None, "scale": None}),
         (
             {"view": ["back", "front"], "scale": 512.5},
             {"view": ["back", "front"], "reference": None, "scale": 512.5},

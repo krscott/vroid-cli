@@ -596,8 +596,9 @@ class Render(Model):
         View | Annotated[list[View], Field(min_length=1)],
         WrapValidator(one_view_error),
     ] = Field(
+        "front",
         description="one view, or a list drawn left to right; three_quarter and "
-        "side show the character's left side"
+        "side show the character's left side",
     )
     frame: Annotated[
         Literal["body", "head"] | Region, WrapValidator(one_frame_error)

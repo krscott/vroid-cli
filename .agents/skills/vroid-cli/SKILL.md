@@ -13,8 +13,11 @@ using their computer.
 Get it once with
 `nix shell github:krscott/vroid-cli github:krscott/vroid-cli#framewisp`, and
 keep that build for the whole session. Inside the vroid-cli project's
-`nix develop` shell, `vroid-cli` runs that working tree instead. It supports
-VRoid Studio 2.16.0 on x86_64 Linux.
+`nix develop` shell, `vroid-cli` runs that working tree instead; enter the
+shell from the checkout, then `cd` to your work directory before the first
+`launch` and stay there, since relative paths and the session's state follow
+the current directory (Recovery, below). It supports VRoid Studio 2.16.0 on
+x86_64 Linux.
 
 Every command is `vroid-cli SESSION REQUEST`. `REQUEST` is a JSON object,
 `@path` to read one from a file, or `-` to read stdin. The first `launch` of a
@@ -105,7 +108,11 @@ and tails are accessories.
   them only with Edit Texture, which vroid-cli can't use.
 - `apply` accepts finite values within each slider's `min..max`, as
   `parameters` lists them, or `accessories` `sliders` for accessories, and
-  colours as `"#RRGGBB"` where `parameters` lists a colour. It checks every
+  colours as `"#RRGGBB"` where `parameters` lists a colour. Ranges differ
+  between neighbouring sliders, even in one category: in Face Skin, "Ear
+  Stretch" runs 0 to 1 but "Remove Ears" 0 to 100, where `1` is accepted and
+  does almost nothing. List a category's `parameters` before setting a slider
+  for the first time. `apply` checks every
   value before changing any, and refuses the whole request for one bad value,
   except a new item's colours and an added accessory's colours and shape
   sliders, which it checks once they are worn; a refusal there stops `apply`
@@ -269,8 +276,8 @@ and tails are accessories.
   `"include_covered": false` leaves out everything the textures hide, for a
   smaller file with fewer polygons when the character is only shown as it is.
 - `render` writes a new `.png` of the open character, without changing it:
-  `view` is `front`, `three_quarter`, `side`, or `back`, or a list of them
-  drawn left to right in one image; `three_quarter` and `side` show its left
+  `view` is `front`, the default, `three_quarter`, `side`, or `back`, or a list
+  of them drawn left to right in one image; `three_quarter` and `side` show its left
   side. `frame: "head"` fits everything above the neck, so a front head view
   is a face close-up and a side head view shows ear shape. `width` and
   `height` are the size of each view and default to 1024; the whole image is

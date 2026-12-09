@@ -1,16 +1,10 @@
-"""Edit VRoid Studio characters through its internal API on a private display.
-
-REQUEST is JSON text, @PATH to read it from a file, or - to read stdin. A
-successful command prints one JSON value on stdout and exits 0. A failed
-command prints its reason on stderr and exits nonzero (2 for usage errors).
-`--agent-skill` (or `--help`) prints the guide and the request and result
-JSON Schema.
-"""
+"""The vroid-cli command. `vroid-cli --help` describes it."""
 
 import errno
 import json
 import os
 import sys
+import textwrap
 import uuid
 from pathlib import Path
 from typing import Any, NoReturn, cast
@@ -24,8 +18,48 @@ USAGE = "usage: vroid-cli SESSION REQUEST\n       vroid-cli --agent-skill"
 
 
 def usage(reason: str) -> NoReturn:
-    print(f"vroid-cli: {reason}\n{USAGE}", file=sys.stderr)
+    print(f"vroid-cli: {reason}\n{USAGE}\nSee vroid-cli --help.", file=sys.stderr)
     raise SystemExit(2)
+
+
+def help_text() -> str:
+    methods = textwrap.fill(
+        ", ".join(schema.RESULTS),
+        width=78,
+        initial_indent="  ",
+        subsequent_indent="  ",
+    )
+    return f"""{USAGE}
+
+Edit VRoid Studio characters on a private display. SESSION names a session,
+which the first launch creates. REQUEST is a JSON object, @PATH to read one
+from a file, or - to read stdin:
+
+  vroid-cli alice '{{"method": "launch"}}'
+  vroid-cli alice '{{"method": "new", "base": "Preset_F"}}'
+  vroid-cli alice '{{"method": "render", "path": "./alice.png"}}'
+
+Methods:
+{methods}
+
+A successful command prints one JSON value on stdout and exits 0. A failed
+command prints its reason on stderr and exits nonzero, 2 for a usage error.
+
+--agent-skill prints the full guide and the JSON Schema of every request and
+result.
+"""
+
+
+def emit(text: str) -> None:
+    """Write to stdout. A reader that closes it early, such as `head`, leaves
+    the exit status to the command's outcome (R-CLI-4)."""
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # Python flushes stdout again at exit and would report the same error;
+        # send what is left to /dev/null instead.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def agent_skill() -> str:
@@ -147,8 +181,11 @@ def run(session: sessions.Session, request: schema.Request) -> Any:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args and args[0] in {"-h", "--help", "--agent-skill"}:
-        print(agent_skill(), end="")
+    if args and args[0] in {"-h", "--help"}:
+        emit(help_text())
+        return 0
+    if args and args[0] == "--agent-skill":
+        emit(agent_skill())
         return 0
     if len(args) != 2:
         usage("expected SESSION and REQUEST")
@@ -186,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     # Indented so saved templates diff line by line.
-    print(adapter.dump_json(result, indent=2).decode())
+    emit(adapter.dump_json(result, indent=2).decode() + "\n")
     return 0
 
 
