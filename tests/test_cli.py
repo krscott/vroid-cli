@@ -453,7 +453,7 @@ def test_a_result_that_cannot_be_written_fails_clearly(tmp_path: Path) -> None:
         result = run_cli(tmp_path, "test", '{"method": "status"}', stdout=full.fileno())
     assert result.returncode == 1
     assert result.stderr == (
-        "vroid-cli: cannot write to stdout, after the command finished: "
+        "vroid-cli: the command finished, but its output could not be written: "
         "No space left on device\n"
     )
 
