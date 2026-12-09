@@ -1,16 +1,10 @@
-"""Edit VRoid Studio characters through its internal API on a private display.
-
-REQUEST is JSON text, @PATH to read it from a file, or - to read stdin. A
-successful command prints one JSON value on stdout and exits 0. A failed
-command prints its reason on stderr and exits nonzero (2 for usage errors).
-`--agent-skill` (or `--help`) prints the guide and the request and result
-JSON Schema.
-"""
+"""The vroid-cli command. `vroid-cli --help` describes it."""
 
 import errno
 import json
 import os
 import sys
+import textwrap
 import uuid
 from pathlib import Path
 from typing import Any, NoReturn, cast
@@ -20,12 +14,65 @@ from pydantic import ValidationError
 from . import rpc, schema
 from . import session as sessions
 
-USAGE = "usage: vroid-cli SESSION REQUEST\n       vroid-cli --agent-skill"
+USAGE = "usage: vroid-cli SESSION REQUEST\n       vroid-cli --help | --agent-skill"
 
 
 def usage(reason: str) -> NoReturn:
     print(f"vroid-cli: {reason}\n{USAGE}", file=sys.stderr)
     raise SystemExit(2)
+
+
+def help_text() -> str:
+    methods = textwrap.fill(
+        ", ".join(schema.RESULTS),
+        width=78,
+        initial_indent="  ",
+        subsequent_indent="  ",
+    )
+    return f"""{USAGE}
+
+Edit VRoid Studio characters on a private display. SESSION names a session,
+which the first launch creates. REQUEST is a JSON object, @PATH to read one
+from a file, or - to read stdin:
+
+  vroid-cli alice '{{"method": "launch"}}'
+  vroid-cli alice '{{"method": "new", "base": "Preset_F"}}'
+  vroid-cli alice '{{"method": "render", "path": "./alice.png"}}'
+
+Methods:
+{methods}
+
+A successful command prints one JSON value on stdout and exits 0. A failed
+command prints its reason on stderr and exits nonzero, 2 for a usage error.
+
+--agent-skill prints the full guide and the JSON Schema of every request and
+result.
+"""
+
+
+def emit(text: str) -> int:
+    """Print to stdout and return the exit status: 0 if the text was written
+    or the reader closed stdout early, such as `head` (R-CLI-4); otherwise 1,
+    with one line on stderr."""
+    try:
+        # print, unlike sys.stdout.write, does nothing when Python started
+        # without a stdout.
+        print(text, end="", flush=True)
+        return 0
+    except OSError as error:
+        # Python flushes stdout again at exit and would report the same error;
+        # send what is left to /dev/null instead.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        # A socket reader that closes early can reset the connection rather
+        # than break the pipe.
+        if isinstance(error, BrokenPipeError | ConnectionResetError):
+            return 0
+        print(
+            "vroid-cli: the command finished, but its output could not be "
+            f"written: {error.strerror}",
+            file=sys.stderr,
+        )
+        return 1
 
 
 def agent_skill() -> str:
@@ -147,9 +194,10 @@ def run(session: sessions.Session, request: schema.Request) -> Any:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args and args[0] in {"-h", "--help", "--agent-skill"}:
-        print(agent_skill(), end="")
-        return 0
+    if args and args[0] in {"-h", "--help"}:
+        return emit(help_text())
+    if args and args[0] == "--agent-skill":
+        return emit(agent_skill())
     if len(args) != 2:
         usage("expected SESSION and REQUEST")
     name, argument = args
@@ -186,8 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     # Indented so saved templates diff line by line.
-    print(adapter.dump_json(result, indent=2).decode())
-    return 0
+    return emit(adapter.dump_json(result, indent=2).decode() + "\n")
 
 
 if __name__ == "__main__":

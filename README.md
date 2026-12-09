@@ -47,8 +47,9 @@ vroid-cli demo '{"method": "stop"}'
 ```
 
 A successful command prints one JSON value on stdout. A failure exits nonzero
-with its reason on stderr. `vroid-cli --help` prints the agent guide and the
-JSON Schema of every request and result.
+with its reason on stderr. `vroid-cli --help` prints a short usage, and
+`vroid-cli --agent-skill` the agent guide and the JSON Schema of every request
+and result.
 
 ### Templates
 
