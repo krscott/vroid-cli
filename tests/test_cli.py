@@ -5,6 +5,8 @@ import json
 import math
 import os
 import signal
+import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -445,6 +447,27 @@ def test_a_closed_stdout_leaves_a_success_quiet(
         )
     finally:
         os.close(write)
+    assert (result.returncode, result.stderr) == (0, "")
+
+
+def test_a_reset_socket_leaves_a_success_quiet(tmp_path: Path) -> None:
+    # R-CLI-4
+    skill = SOURCE / ".agents/skills/vroid-cli/SKILL.md"
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        with socket.create_connection(server.getsockname()) as stdout:
+            reader, _ = server.accept()
+            # Closing with a zero linger time resets the connection, as a
+            # reader that closes with unread data does.
+            reader.setsockopt(
+                socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+            )
+            reader.close()
+            result = run_cli(
+                tmp_path,
+                "--agent-skill",
+                env={"VROID_CLI_SKILL": str(skill)},
+                stdout=stdout.fileno(),
+            )
     assert (result.returncode, result.stderr) == (0, "")
 
 

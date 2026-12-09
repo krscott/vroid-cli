@@ -51,9 +51,9 @@ result.
 
 
 def emit(text: str) -> int:
-    """Print to stdout and return the exit status: 0, also when the reader
-    closes stdout early, such as `head` (R-CLI-4), or 1 with one line on stderr
-    for any other write error."""
+    """Print to stdout and return the exit status: 0 if the text was written
+    or the reader closed stdout early, such as `head` (R-CLI-4); otherwise 1,
+    with one line on stderr."""
     try:
         # print, unlike sys.stdout.write, does nothing when Python started
         # without a stdout.
@@ -63,7 +63,8 @@ def emit(text: str) -> int:
         # Python flushes stdout again at exit and would report the same error;
         # send what is left to /dev/null instead.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        # A socket's reader that closes early resets the connection instead.
+        # A socket reader that closes early can reset the connection rather
+        # than break the pipe.
         if isinstance(error, BrokenPipeError | ConnectionResetError):
             return 0
         print(

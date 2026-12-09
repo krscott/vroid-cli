@@ -16,8 +16,8 @@ keep that build for the whole session. Inside the vroid-cli project's
 `nix develop` shell, `vroid-cli` runs that working tree instead; enter the
 shell from the checkout, then `cd` to your work directory before the first
 `launch` and stay there, since relative paths resolve against the current
-directory and the session's state lives at its Git worktree root (Recovery,
-below). Where each command runs in a fresh shell, run
+directory and the session's state lives at that directory's Git worktree root
+(Recovery, below). Where each command runs in a fresh shell, run
 `nix develop CHECKOUT -c CHECKOUT/scripts/dev/vroid-cli SESSION REQUEST` from
 your work directory, where `CHECKOUT` is the vroid-cli checkout. It supports
 VRoid Studio 2.16.0 on x86_64 Linux.
