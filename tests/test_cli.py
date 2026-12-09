@@ -31,6 +31,7 @@ def run_cli(
     state: bool = True,
     stdin: str | None = None,
     stdout: int | None = None,
+    close_stdout: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     environment = {k: v for k, v in os.environ.items() if k != "VROID_STATE_DIR"}
     # Keep the inherited path, which provides dependencies in the Nix build.
@@ -47,6 +48,7 @@ def run_cli(
         text=True,
         stdout=subprocess.PIPE if stdout is None else stdout,
         stderr=subprocess.PIPE,
+        preexec_fn=(lambda: os.close(1)) if close_stdout else None,
         timeout=20,
     )
 
@@ -428,16 +430,10 @@ def test_help_is_short_and_lists_every_method(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("args", "returncode"),
-    [
-        (["--agent-skill"], 0),
-        (["--help"], 0),
-        (["test", '{"method": "status"}'], 0),
-        (["test", '{"method": "nope"}'], 2),
-    ],
+    "args", [["--agent-skill"], ["--help"], ["test", '{"method": "status"}']]
 )
-def test_a_closed_stdout_leaves_the_exit_status_to_the_command(
-    tmp_path: Path, args: list[str], returncode: int
+def test_a_closed_stdout_leaves_a_success_quiet(
+    tmp_path: Path, args: list[str]
 ) -> None:
     # R-CLI-4
     skill = SOURCE / ".agents/skills/vroid-cli/SKILL.md"
@@ -449,12 +445,22 @@ def test_a_closed_stdout_leaves_the_exit_status_to_the_command(
         )
     finally:
         os.close(write)
-    assert result.returncode == returncode, result.stderr
-    if returncode == 0:
-        assert result.stderr == ""
-    else:
-        assert result.stderr.startswith("vroid-cli: invalid request")
-        assert "Broken pipe" not in result.stderr
+    assert (result.returncode, result.stderr) == (0, "")
+
+
+def test_a_result_that_cannot_be_written_fails_clearly(tmp_path: Path) -> None:
+    with open("/dev/full", "w") as full:
+        result = run_cli(tmp_path, "test", '{"method": "status"}', stdout=full.fileno())
+    assert result.returncode == 1
+    assert result.stderr == (
+        "vroid-cli: cannot write to stdout, after the command finished: "
+        "No space left on device\n"
+    )
+
+
+def test_a_missing_stdout_leaves_a_success_quiet(tmp_path: Path) -> None:
+    result = run_cli(tmp_path, "--help", close_stdout=True)
+    assert (result.returncode, result.stderr) == (0, "")
 
 
 def test_existing_save_destination_is_preserved(tmp_path: Path) -> None:

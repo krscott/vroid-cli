@@ -14,11 +14,11 @@ from pydantic import ValidationError
 from . import rpc, schema
 from . import session as sessions
 
-USAGE = "usage: vroid-cli SESSION REQUEST\n       vroid-cli --agent-skill"
+USAGE = "usage: vroid-cli SESSION REQUEST\n       vroid-cli --help | --agent-skill"
 
 
 def usage(reason: str) -> NoReturn:
-    print(f"vroid-cli: {reason}\n{USAGE}\nSee vroid-cli --help.", file=sys.stderr)
+    print(f"vroid-cli: {reason}\n{USAGE}", file=sys.stderr)
     raise SystemExit(2)
 
 
@@ -50,16 +50,26 @@ result.
 """
 
 
-def emit(text: str) -> None:
-    """Write to stdout. A reader that closes it early, such as `head`, leaves
-    the exit status to the command's outcome (R-CLI-4)."""
+def emit(text: str) -> int:
+    """Print to stdout and return the exit status. A reader that closes stdout
+    early, such as `head`, leaves the status at 0 (R-CLI-4)."""
+    status = 0
     try:
-        sys.stdout.write(text)
-        sys.stdout.flush()
-    except BrokenPipeError:
+        # print, unlike sys.stdout.write, does nothing when Python started
+        # without a stdout.
+        print(text, end="", flush=True)
+    except OSError as error:
+        if not isinstance(error, BrokenPipeError):
+            print(
+                f"vroid-cli: cannot write to stdout, after the command "
+                f"finished: {error.strerror}",
+                file=sys.stderr,
+            )
+            status = 1
         # Python flushes stdout again at exit and would report the same error;
         # send what is left to /dev/null instead.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    return status
 
 
 def agent_skill() -> str:
@@ -182,11 +192,9 @@ def run(session: sessions.Session, request: schema.Request) -> Any:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] in {"-h", "--help"}:
-        emit(help_text())
-        return 0
+        return emit(help_text())
     if args and args[0] == "--agent-skill":
-        emit(agent_skill())
-        return 0
+        return emit(agent_skill())
     if len(args) != 2:
         usage("expected SESSION and REQUEST")
     name, argument = args
@@ -223,8 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     # Indented so saved templates diff line by line.
-    emit(adapter.dump_json(result, indent=2).decode() + "\n")
-    return 0
+    return emit(adapter.dump_json(result, indent=2).decode() + "\n")
 
 
 if __name__ == "__main__":
