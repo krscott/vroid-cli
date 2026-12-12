@@ -163,6 +163,15 @@ backfill unrelated requirements.
   Rationale: A misspelled option or coerced value would otherwise be ignored or
   reinterpreted, and the agent would believe it took effect.
 
+- **R-CLI-4** [test] Whatever vroid-cli prints, a reader that closes stdout
+  early leaves the exit status as it would have been and causes no message
+  about the closed output.
+
+  Rationale: Agents pipe results and the guide into tools such as `head`. The
+  exit status must still say whether the request, which may have changed the
+  character, succeeded, and an error about the pipe would look like a failed
+  request.
+
 ## Editing (EDIT)
 
 - **R-EDIT-1** [manual] Every value `apply` can set reads back unchanged after
